@@ -1,0 +1,38 @@
+@model NhaTrangTravel.Web.ViewModels.Auth.LoginViewModel
+@{
+    ViewData["Title"] = "Đăng nhập";
+    // TODO (PR #7): Replace this minimal placeholder view with styled responsive UI.
+}
+
+<h1>Đăng nhập</h1>
+
+@if (TempData["SuccessMessage"] is string successMessage)
+{
+    <p>@successMessage</p>
+}
+
+<form asp-action="Login" method="post">
+    <div asp-validation-summary="ModelOnly"></div>
+    <input type="hidden" asp-for="ReturnUrl" />
+
+    <div>
+        <label asp-for="Username"></label>
+        <input asp-for="Username" autocomplete="username" />
+        <span asp-validation-for="Username"></span>
+    </div>
+
+    <div>
+        <label asp-for="Password"></label>
+        <input asp-for="Password" type="password" autocomplete="current-password" />
+        <span asp-validation-for="Password"></span>
+    </div>
+
+    <div>
+        <label asp-for="RememberMe">
+            <input asp-for="RememberMe" type="checkbox" />
+            Ghi nhớ đăng nhập
+        </label>
+    </div>
+
+    <button type="submit">Đăng nhập</button>
+</form>

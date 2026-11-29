@@ -82,6 +82,7 @@ artifacts/
 # Skill cài global trên máy, không commit vào repo public
 .agents/skills/
 .opencode/
+graphify-out/
 
 # OS generated files
 .DS_Store
