@@ -57,7 +57,7 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 
 | Mã FR | Nhóm | Mô tả yêu cầu chức năng | Tác nhân | Độ ưu tiên |
 |---|---|---|---|---|
-| **FR-01** | Công khai | Hiển thị trang chủ gồm banner giới thiệu Nha Trang, danh mục nổi bật và danh sách địa điểm nổi bật (`IsFeatured = true`, `IsPublished = true`). | Guest, User, Admin | Bắt buộc |
+| **FR-01** | Công khai | Hiển thị trang chủ gồm banner giới thiệu Nha Trang, danh mục nổi bật và danh sách địa điểm nổi bật (`IsPublished = true` và `ApprovalStatus = 'approved'`) theo thứ tự ưu tiên: (a) bài đang được đẩy lên đầu (`BoostUntil > now`), (b) địa điểm `IsFeatured = true`, (c) mới nhất. | Guest, User, Admin | Bắt buộc |
 | **FR-02** | Công khai | Hiển thị danh sách địa điểm du lịch công khai có phân trang (mặc định 6–9 địa điểm/trang) và lọc theo `CategoryId`. | Guest, User, Admin | Bắt buộc |
 | **FR-03** | Công khai | Hiển thị trang chi tiết địa điểm gồm tên, loại địa điểm, ảnh, địa chỉ, giờ mở cửa, giá vé, mô tả chi tiết, lượt xem và danh sách địa điểm cùng loại. Trả về trang `404` nếu ID/slug không tồn tại hoặc chưa xuất bản. | Guest, User, Admin | Bắt buộc |
 | **FR-04** | Công khai | Tìm kiếm địa điểm theo từ khóa (khớp trên tên, mô tả ngắn, địa chỉ) và tùy chọn lọc kết hợp theo loại địa điểm. Hiển thị thông báo rõ ràng khi không có kết quả. | Guest, User, Admin | Bắt buộc |
@@ -123,20 +123,20 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 
 ## 6. Ma trận truy vết (CLO ↔ Yêu cầu ↔ Use Case ↔ Test Case)
 
-> Tổng số test case: **38** (`TC-01..TC-28` cốt lõi CLO + `TC-29..TC-38` cho 3 chức năng mở rộng review, donate và 4 khu vực). Các chức năng mở rộng vẫn giữ đúng **3 bảng CSDL** và bảo toàn nguyên tắc chỉ `Admin` được duyệt/chỉnh sửa/xóa nội dung công khai (CLO1).
+> Tổng số test case: **39** (`TC-01..TC-28` cốt lõi CLO + `TC-29..TC-39` cho 3 chức năng mở rộng review, donate, 4 khu vực và bất biến trạng thái). Các chức năng mở rộng vẫn giữ đúng **3 bảng CSDL** và bảo toàn nguyên tắc chỉ `Admin` được duyệt/chỉnh sửa/xóa nội dung công khai (CLO1).
 
 | Chuẩn đầu ra (CLO) | Nội dung cốt lõi cần chứng minh | FR / NFR liên quan | Use Case | Test Case kiểm chứng | Tài liệu / Minh chứng |
 |---|---|---|---|---|---|
-| **CLO1** | Website giới thiệu địa điểm + quản trị; dữ liệu nhập hợp lệ; chỉ Admin CRUD/duyệt; mật khẩu được bảo vệ; dùng tốt trên điện thoại *(kèm mở rộng review có kiểm duyệt, donate mô phỏng, 4 khu vực)* | FR-01..FR-18; NFR-01, NFR-02, NFR-04, NFR-05, NFR-06, NFR-10, NFR-11 | UC-01..UC-16 | Xem/tìm/lọc: TC-06..TC-11, TC-37, TC-38; Validation: TC-04, TC-14, TC-28, TC-30; Chỉ Admin CRUD/duyệt/xác nhận: TC-19, TC-20, TC-29, TC-33, TC-34, TC-36; Mật khẩu: TC-22; Mobile: TC-06 | `docs/01`, `docs/03`, `docs/06`, giao diện responsive thực tế |
-| **CLO2** | Mô hình MVC; CSDL đúng **3 bảng** `Users`, `Categories`, `Places` trên SQL Server (bổ sung 8 cột trên `Places`, không thêm bảng); sơ đồ Use Case, ERD; giao diện trang chủ, chi tiết, tìm kiếm, quản trị | FR-01..FR-04, FR-08..FR-18; NFR-06 (Unicode), NFR-08 (bảo trì/cài đặt) | UC-01..UC-04, UC-08..UC-16 | TC-06..TC-10, TC-13, TC-16..TC-18, TC-25, TC-29, TC-33..TC-38 | `docs/02` (ERD), `docs/03` (MVC), `docs/04` (Use Case), Migrations SQL Server |
-| **CLO3** | Cài đặt chạy được trên máy; test case cho đăng nhập, xem, tìm kiếm, thêm/sửa/xóa, dữ liệu nhập sai, truy cập trái phép, luồng review/donate/khu vực; sửa lỗi sau kiểm thử; hướng dẫn cài đặt & sử dụng | NFR-01..NFR-11 | UC-01..UC-16 | Toàn bộ TC-01..TC-38. Bảo mật web & chống spam: TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27, TC-31, TC-32 (NFR-03, NFR-09, NFR-10, NFR-11) | `docs/06-ke-hoach-kiem-thu.md`, `README.md`, nhật ký sửa lỗi (Issue/PR) |
-| **CLO4** | Git/GitHub; báo cáo hàng tuần; tự phân chia công việc theo tuần; demo + phản biện MVC, CSDL 3 bảng (kèm đánh đổi thiết kế 8 cột + cache), phân quyền | NFR-01 (phân quyền), NFR-02 (mật khẩu), NFR-08 (bảo trì) | Toàn bộ (demo UC-03, UC-04, UC-06, UC-10, UC-12..UC-16) | Demo: TC-01, TC-10, TC-19, TC-20, TC-22, TC-29, TC-33, TC-36, TC-37, TC-38; minh chứng: lịch sử commit/PR, kết quả review & test run | `docs/05`, `docs/07`, GitHub PRs, slide & báo cáo |
+| **CLO1** | Website giới thiệu địa điểm + quản trị; dữ liệu nhập hợp lệ; chỉ Admin CRUD/duyệt; mật khẩu được bảo vệ; dùng tốt trên điện thoại *(kèm mở rộng review có kiểm duyệt, donate mô phỏng, 4 khu vực)* | FR-01..FR-18; NFR-01, NFR-02, NFR-04, NFR-05, NFR-06, NFR-10, NFR-11 | UC-01..UC-16 | Xem/tìm/lọc: TC-06..TC-11, TC-37, TC-38; Validation & bất biến: TC-04, TC-14, TC-28, TC-30, TC-35, TC-39; Chỉ Admin CRUD/duyệt/xác nhận: TC-19, TC-20, TC-29, TC-33, TC-34, TC-36; Mật khẩu: TC-22; Mobile: TC-06 | `docs/01`, `docs/03`, `docs/06`, giao diện responsive thực tế |
+| **CLO2** | Mô hình MVC; CSDL đúng **3 bảng** `Users`, `Categories`, `Places` trên SQL Server (bổ sung 8 cột & 2 CHECK liên cột trên `Places`, không thêm bảng); sơ đồ Use Case, ERD; giao diện trang chủ, chi tiết, tìm kiếm, quản trị | FR-01..FR-04, FR-08..FR-18; NFR-06 (Unicode), NFR-08 (bảo trì/cài đặt) | UC-01..UC-04, UC-08..UC-16 | TC-06..TC-12, TC-13, TC-16..TC-18, TC-25, TC-28, TC-29, TC-33..TC-39 | `docs/02` (ERD), `docs/03` (MVC), `docs/04` (Use Case), Migrations SQL Server |
+| **CLO3** | Cài đặt chạy được trên máy; test case cho đăng nhập, xem, tìm kiếm, thêm/sửa/xóa, dữ liệu nhập sai, truy cập trái phép, luồng review/donate/khu vực; sửa lỗi sau kiểm thử; hướng dẫn cài đặt & sử dụng | NFR-01..NFR-11 | UC-01..UC-16 | Toàn bộ TC-01..TC-39. Bảo mật web, toàn vẹn trạng thái & chống spam: TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27, TC-31, TC-32, TC-39 (NFR-03, NFR-09, NFR-10, NFR-11) | `docs/06-ke-hoach-kiem-thu.md`, `README.md`, nhật ký sửa lỗi (Issue/PR) |
+| **CLO4** | Git/GitHub; báo cáo hàng tuần; tự phân chia công việc theo tuần; demo + phản biện MVC, CSDL 3 bảng (kèm đánh đổi thiết kế 8 cột + cache), phân quyền | NFR-01 (phân quyền), NFR-02 (mật khẩu), NFR-08 (bảo trì) | Toàn bộ (demo UC-03, UC-04, UC-06, UC-10, UC-12..UC-16) | Demo: TC-01, TC-10, TC-19, TC-20, TC-22, TC-29, TC-33, TC-35, TC-36, TC-37, TC-38, TC-39; minh chứng: lịch sử commit/PR, kết quả review & test run | `docs/05`, `docs/07`, GitHub PRs, slide & báo cáo |
 
 ### Truy vết chi tiết theo từng Use Case ↔ FR/NFR ↔ Test Case
 
 | Use Case | FR | NFR | Test Case liên quan (xem [docs/06-ke-hoach-kiem-thu.md](06-ke-hoach-kiem-thu.md)) |
 |---|---|---|---|
-| UC-01 (Xem trang chủ) | FR-01, FR-18 | NFR-05, NFR-06, NFR-07 | TC-06 (trang chủ & responsive mobile), TC-37 (ưu tiên bài HOT & hết hạn boost) |
+| UC-01 (Xem trang chủ) | FR-01, FR-18 | NFR-05, NFR-06, NFR-07 | TC-06 (trang chủ ưu tiên HOT → Featured → mới nhất & responsive mobile), TC-37 (ưu tiên bài HOT & hết hạn boost) |
 | UC-02 (Danh sách, lọc loại & khu vực) | FR-02, FR-17, FR-18 | NFR-05, NFR-07 | TC-07 (lọc loại & phân trang), TC-37 (thứ tự bài HOT), TC-38 (lọc 4 khu vực & fallback) |
 | UC-03 (Xem chi tiết) | FR-03 | NFR-03 (XSS) | TC-08 (chi tiết hợp lệ), TC-09 (404), TC-24 (Stored XSS hiển thị đã encode) |
 | UC-04 (Tìm kiếm) | FR-04, FR-17 | NFR-03, NFR-06 | TC-10 (có kết quả), TC-11 (không kết quả), TC-12 (XSS/SQLi ô tìm kiếm), TC-38 (kết hợp lọc khu vực) |
@@ -146,11 +146,11 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 | UC-08 (Dashboard Admin) | FR-08 | NFR-01 | TC-25 (số liệu đúng), TC-19 (chưa login), TC-20 (User thường) |
 | UC-09 (Quản lý Categories) | FR-09 | NFR-01, NFR-04 | TC-18 (CRUD, trùng tên, chặn xóa) |
 | UC-10 (Thêm địa điểm) | FR-10, FR-17 | NFR-01, NFR-03, NFR-04 | TC-13, TC-14 (nhập sai), TC-15 (upload sai/>5MB), TC-21 (thiếu CSRF), TC-24 (XSS), TC-27 (Overposting) |
-| UC-11 (Sửa địa điểm) | FR-11, FR-17 | NFR-03, NFR-04 | TC-16 (sửa hợp lệ), TC-28 (sửa dữ liệu sai không ghi đè) |
+| UC-11 (Sửa địa điểm) | FR-11, FR-17 | NFR-01, NFR-03, NFR-04 | TC-16 (sửa hợp lệ), TC-28 (sửa dữ liệu sai không ghi đè), TC-39 (không tự xuất bản bài pending khi sửa) |
 | UC-12 (Xóa địa điểm) | FR-12 | NFR-01, NFR-03 | TC-17 (xóa thành công), TC-21 (xóa thiếu CSRF) |
 | UC-13 (Khách gửi bài review) | FR-13, FR-17 | NFR-03, NFR-04, NFR-10, NFR-11 | TC-29 (gửi hợp lệ → pending, ẩn), TC-30 (thiếu trường / rating ngoài 1–5), TC-31 (XSS bị encode), TC-32 (spam vượt giới hạn → 429) |
-| UC-14 (Admin duyệt/từ chối bài review) | FR-14 | NFR-01, NFR-03, NFR-09 | TC-33 (duyệt → hiện công khai), TC-34 (từ chối → giữ ẩn, rejected) |
-| UC-15 (Khách ủng hộ/donate bài review) | FR-15 | NFR-03, NFR-04, NFR-11 | TC-35 (gửi yêu cầu 50.000đ → vào danh sách chờ Admin) |
+| UC-14 (Admin duyệt/từ chối bài review) | FR-14 | NFR-01, NFR-03, NFR-09 | TC-33 (duyệt → hiện công khai), TC-34 (từ chối → giữ ẩn, rejected), TC-39 (bất biến trạng thái & ẩn bài rejected ở mọi trang công khai) |
+| UC-15 (Khách ủng hộ/donate bài review) | FR-15 | NFR-03, NFR-04, NFR-11 | TC-35 (gửi yêu cầu 50.000đ → hướng dẫn chuyển khoản & vào danh sách chờ Admin) |
 | UC-16 (Admin xác nhận ủng hộ & đẩy bài) | FR-16, FR-18 | NFR-01, NFR-03, NFR-09 | TC-36 (cộng `DonationTotal`, đặt `BoostUntil = now + 15 ngày`), TC-37 (hiển thị đầu danh sách kèm badge HOT) |
 
 ### Truy vết NFR ↔ Test Case
@@ -159,8 +159,8 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 |---|---|
 | NFR-01 Phân quyền | TC-19, TC-20, TC-25, TC-33, TC-34, TC-36 |
 | NFR-02 Bảo vệ mật khẩu | TC-05, TC-22 |
-| NFR-03 Chống tấn công web (CSRF/XSS/SQLi/Upload/Open Redirect/Overposting) | TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27, TC-31 |
-| NFR-04 Kiểm tra dữ liệu đầu vào | TC-04, TC-05, TC-14, TC-18, TC-28, TC-30, TC-38 |
+| NFR-03 Chống tấn công web (CSRF/XSS/SQLi/Upload/Open Redirect/Overposting) | TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27, TC-31, TC-39 |
+| NFR-04 Kiểm tra dữ liệu đầu vào | TC-04, TC-05, TC-14, TC-18, TC-28, TC-30, TC-35, TC-38, TC-39 |
 | NFR-05 Responsive | TC-06, TC-07 |
 | NFR-06 Unicode tiếng Việt | TC-10, TC-13, TC-29 |
 | NFR-07 Hiệu năng cơ bản | TC-07 (phân trang), TC-37, TC-38 |
