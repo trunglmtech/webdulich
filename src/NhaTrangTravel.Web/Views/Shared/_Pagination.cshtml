@@ -1,0 +1,136 @@
+@model PaginationViewModel
+
+@if (Model.TotalPages > 1)
+{
+    var startPage = Math.Max(1, Model.Page - 2);
+    var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+    <nav aria-label="Phân trang danh sách địa điểm" class="place-pagination-nav mt-5">
+        <ul class="pagination place-pagination justify-content-center flex-wrap gap-2 mb-0">
+            <li class="page-item @(Model.HasPrevious ? string.Empty : "disabled")">
+                @if (Model.HasPrevious)
+                {
+                    <a class="page-link place-page-link"
+                       asp-area=""
+                       asp-controller="@Model.ControllerName"
+                       asp-action="@Model.ActionName"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-categoryId="@Model.CategoryId"
+                       asp-route-region="@Model.Region"
+                       asp-route-page="@(Model.Page - 1)"
+                       rel="prev"
+                       aria-label="Trang trước">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                        <span>Trước</span>
+                    </a>
+                }
+                else
+                {
+                    <span class="page-link place-page-link is-disabled" aria-disabled="true">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                        <span>Trước</span>
+                    </span>
+                }
+            </li>
+
+            @if (startPage > 1)
+            {
+                <li class="page-item">
+                    <a class="page-link place-page-link"
+                       asp-area=""
+                       asp-controller="@Model.ControllerName"
+                       asp-action="@Model.ActionName"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-categoryId="@Model.CategoryId"
+                       asp-route-region="@Model.Region"
+                       asp-route-page="1"
+                       aria-label="Trang 1">1</a>
+                </li>
+                @if (startPage > 2)
+                {
+                    <li class="page-item disabled" aria-hidden="true">
+                        <span class="page-link place-page-ellipsis">&hellip;</span>
+                    </li>
+                }
+            }
+
+            @for (var p = startPage; p <= endPage; p++)
+            {
+                var isCurrent = p == Model.Page;
+                <li class="page-item @(isCurrent ? "active" : string.Empty)">
+                    @if (isCurrent)
+                    {
+                        <span class="page-link place-page-link is-current" aria-current="page">@p</span>
+                    }
+                    else
+                    {
+                        <a class="page-link place-page-link"
+                           asp-area=""
+                           asp-controller="@Model.ControllerName"
+                           asp-action="@Model.ActionName"
+                           asp-route-keyword="@Model.Keyword"
+                           asp-route-categoryId="@Model.CategoryId"
+                           asp-route-region="@Model.Region"
+                           asp-route-page="@p"
+                           aria-label="Trang @p">@p</a>
+                    }
+                </li>
+            }
+
+            @if (endPage < Model.TotalPages)
+            {
+                @if (endPage < Model.TotalPages - 1)
+                {
+                    <li class="page-item disabled" aria-hidden="true">
+                        <span class="page-link place-page-ellipsis">&hellip;</span>
+                    </li>
+                }
+                <li class="page-item">
+                    <a class="page-link place-page-link"
+                       asp-area=""
+                       asp-controller="@Model.ControllerName"
+                       asp-action="@Model.ActionName"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-categoryId="@Model.CategoryId"
+                       asp-route-region="@Model.Region"
+                       asp-route-page="@Model.TotalPages"
+                       aria-label="Trang @Model.TotalPages">@Model.TotalPages</a>
+                </li>
+            }
+
+            <li class="page-item @(Model.HasNext ? string.Empty : "disabled")">
+                @if (Model.HasNext)
+                {
+                    <a class="page-link place-page-link"
+                       asp-area=""
+                       asp-controller="@Model.ControllerName"
+                       asp-action="@Model.ActionName"
+                       asp-route-keyword="@Model.Keyword"
+                       asp-route-categoryId="@Model.CategoryId"
+                       asp-route-region="@Model.Region"
+                       asp-route-page="@(Model.Page + 1)"
+                       rel="next"
+                       aria-label="Trang sau">
+                        <span>Sau</span>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                    </a>
+                }
+                else
+                {
+                    <span class="page-link place-page-link is-disabled" aria-disabled="true">
+                        <span>Sau</span>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="9 18 15 12 9 6" />
+                        </svg>
+                    </span>
+                }
+            </li>
+        </ul>
+    </nav>
+}

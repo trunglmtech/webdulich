@@ -1,0 +1,201 @@
+@model PlaceListViewModel
+@{
+    ViewData["Title"] = "Địa điểm du lịch Nha Trang";
+}
+
+<nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Địa điểm</li>
+    </ol>
+</nav>
+
+<header class="places-page-header mb-4">
+    <div>
+        <span class="story-chapter-tag">Danh bạ du lịch công khai</span>
+        <h1 class="h2 fw-bold mb-2">Địa điểm du lịch Nha Trang</h1>
+        <p class="text-muted-token mb-0" role="status" aria-live="polite">
+            Tìm thấy <strong class="text-foreground-token">@Model.TotalCount</strong> địa điểm
+            &middot; Khu vực: <strong class="text-foreground-token">@Model.ActiveRegionLabel</strong>
+            @if (Model.TotalPages > 1)
+            {
+                <span>&middot; Trang @Model.Page / @Model.TotalPages</span>
+            }
+        </p>
+    </div>
+</header>
+
+<!-- Filter Panel: Search + Category + 4 Region Chips -->
+<section class="places-filter-panel mb-4" aria-label="Bộ lọc địa điểm">
+    <form asp-area=""
+          asp-controller="Places"
+          asp-action="Index"
+          method="get"
+          role="search"
+          aria-label="Tìm kiếm và lọc theo danh mục"
+          class="row g-3 align-items-end">
+        @if (!string.IsNullOrWhiteSpace(Model.Region))
+        {
+            <input type="hidden" name="region" value="@Model.Region" />
+        }
+
+        <div class="col-12 col-md-5 col-lg-5">
+            <label for="places-keyword" class="form-label">Từ khóa tìm kiếm</label>
+            <div class="search-input-wrap">
+                <svg class="ui-icon search-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                </svg>
+                <input id="places-keyword"
+                       name="keyword"
+                       type="search"
+                       value="@Model.Keyword"
+                       class="form-control places-search-input"
+                       placeholder="Nhập tên địa điểm, mô tả..."
+                       autocomplete="off" />
+            </div>
+        </div>
+
+        <div class="col-12 col-md-4 col-lg-4">
+            <label for="places-category" class="form-label">Danh mục</label>
+            <select id="places-category" name="categoryId" class="form-select places-category-select">
+                <option value="">Tất cả danh mục</option>
+                @foreach (var category in Model.Categories)
+                {
+                    if (Model.CategoryId == category.Id)
+                    {
+                        <option value="@category.Id" selected>@category.Name</option>
+                    }
+                    else
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                }
+            </select>
+        </div>
+
+        <div class="col-12 col-md-3 col-lg-3 d-flex flex-wrap gap-2">
+            <button type="submit" class="btn btn-primary flex-grow-1">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polygon points="22 3 2 3 10 12.46 10 19 14 21 14 12.46 22 3" />
+                </svg>
+                <span>Lọc</span>
+            </button>
+
+            @if (Model.HasActiveFilters)
+            {
+                <a asp-area=""
+                   asp-controller="Places"
+                   asp-action="Index"
+                   class="btn btn-outline-ocean"
+                   aria-label="Xóa toàn bộ bộ lọc hiện tại">
+                    <span>Xóa lọc</span>
+                </a>
+            }
+        </div>
+    </form>
+
+    <!-- Chip lọc 4 khu vực -->
+    <div class="places-region-bar mt-4 pt-3">
+        <span class="region-bar-label">Lọc theo khu vực:</span>
+        <div class="region-chip-group" role="group" aria-label="Chọn khu vực du lịch">
+            @{
+                var isAllRegions = string.IsNullOrWhiteSpace(Model.Region);
+            }
+            <a class="region-chip @(isAllRegions ? "is-active" : string.Empty)"
+               asp-area=""
+               asp-controller="Places"
+               asp-action="Index"
+               asp-route-keyword="@Model.Keyword"
+               asp-route-categoryId="@Model.CategoryId"
+               aria-current="@(isAllRegions ? "true" : null)">
+                @if (isAllRegions)
+                {
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="20 6 9 17 4 12" />
+                    </svg>
+                }
+                <span>Tất cả khu vực</span>
+            </a>
+
+            @foreach (var region in Model.Regions)
+            {
+                var isSelected = string.Equals(Model.Region, region.Key, StringComparison.OrdinalIgnoreCase);
+                <a class="region-chip @(isSelected ? "is-active" : string.Empty)"
+                   asp-area=""
+                   asp-controller="Places"
+                   asp-action="Index"
+                   asp-route-keyword="@Model.Keyword"
+                   asp-route-categoryId="@Model.CategoryId"
+                   asp-route-region="@region.Key"
+                   aria-current="@(isSelected ? "true" : null)">
+                    @if (isSelected)
+                    {
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                    }
+                    <span>@region.Label</span>
+                </a>
+            }
+        </div>
+    </div>
+</section>
+
+<!-- Results Grid / Empty State -->
+<section aria-labelledby="results-list-heading">
+    <h2 id="results-list-heading" class="visually-hidden">Danh sách địa điểm phù hợp</h2>
+
+    @if (Model.Items.Count > 0)
+    {
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var place in Model.Items)
+            {
+                <div class="col">
+                    @await Html.PartialAsync("_PlaceCard", place)
+                </div>
+            }
+        </div>
+
+        @await Html.PartialAsync("_Pagination", Model.ToPagination())
+    }
+    else
+    {
+        <div class="empty-state-card" role="region" aria-labelledby="empty-places-heading">
+            <span class="empty-state-icon" aria-hidden="true">
+                <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <circle cx="11" cy="11" r="8" />
+                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                    <line x1="8" y1="11" x2="14" y2="11" />
+                </svg>
+            </span>
+
+            <h3 id="empty-places-heading" class="h4 fw-bold mb-2">Không tìm thấy địa điểm phù hợp</h3>
+            <p class="text-muted-token mb-4">
+                @if (Model.HasActiveFilters)
+                {
+                    <span>Không có địa điểm nào khớp với từ khóa hoặc bộ lọc khu vực, danh mục bạn đã chọn. Hãy thử từ khóa khác hoặc đặt lại bộ lọc.</span>
+                }
+                else
+                {
+                    <span>Hiện chưa có địa điểm nào được xuất bản trong hệ thống. Vui lòng quay lại sau.</span>
+                }
+            </p>
+
+            <div class="d-flex flex-wrap justify-content-center gap-2">
+                <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-accent">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="1 4 1 10 7 10" />
+                        <path d="M3.51 15a9 9 0 1 0 2.13-9.36L1 10" />
+                    </svg>
+                    <span>Xóa bộ lọc</span>
+                </a>
+                <a asp-area="" asp-controller="Home" asp-action="Index" class="btn btn-outline-ocean">
+                    <span>Về trang chủ</span>
+                </a>
+            </div>
+        </div>
+    }
+</section>
