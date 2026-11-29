@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using NhaTrangTravel.Web.Data;
 using NhaTrangTravel.Web.Models;
+using NhaTrangTravel.Web.ViewModels.Places;
 
 namespace NhaTrangTravel.Web.Services;
 
@@ -122,6 +123,70 @@ public sealed class PlaceService : IPlaceService
         return await ApplyPriorityOrdering(relatedQuery, nowUtc)
             .Take(limit)
             .ToListAsync(ct);
+    }
+
+    public async Task<bool> IncrementViewCountAsync(int id, CancellationToken ct = default)
+    {
+        // Chấp nhận tăng trực tiếp không cache theo phạm vi PR #11 (F5 sẽ tăng lượt xem).
+        if (_db.Database.IsRelational())
+        {
+            var affected = await _db.Places
+                .Where(p => p.Id == id && p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.ViewCount, p => p.ViewCount + 1), ct);
+            return affected > 0;
+        }
+
+        // EF Core InMemory provider không hỗ trợ ExecuteUpdateAsync nên dùng fallback an toàn cho môi trường test.
+        var place = await _db.Places
+            .FirstOrDefaultAsync(
+                p => p.Id == id && p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved,
+                ct);
+
+        if (place is null)
+        {
+            return false;
+        }
+
+        place.ViewCount += 1;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
+    public async Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(CancellationToken ct = default)
+    {
+        return await _db.Categories
+            .AsNoTracking()
+            .Where(c => c.Places.Any(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved))
+            .OrderBy(c => c.DisplayOrder)
+            .ThenBy(c => c.Name)
+            .Select(c => new CategoryOption(c.Id, c.Name, c.Slug))
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyDictionary<RegionType, int>> GetRegionCountsAsync(CancellationToken ct = default)
+    {
+        var rawCounts = await _db.Places
+            .AsNoTracking()
+            .Where(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved)
+            .GroupBy(p => p.Region)
+            .Select(g => new { Region = g.Key, Count = g.Count() })
+            .ToListAsync(ct);
+
+        var result = new Dictionary<RegionType, int>(RegionLabels.All.Count);
+        foreach (var option in RegionLabels.All)
+        {
+            result[option.Region] = 0;
+        }
+
+        foreach (var item in rawCounts)
+        {
+            if (RegionLabels.TryParse(item.Region, out var regionType))
+            {
+                result[regionType] = result.GetValueOrDefault(regionType) + item.Count;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>

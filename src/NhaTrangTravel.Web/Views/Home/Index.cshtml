@@ -1,3 +1,4 @@
+@model HomeIndexViewModel
 @{
     ViewData["Title"] = "Trang chủ";
     ViewData["FullWidthMain"] = true;
@@ -9,11 +10,11 @@
     <div class="story-progress-bar" data-story-progress></div>
 </div>
 
-<!-- Intro Hook: Aurora Hero -->
-<section class="aurora-hero" aria-labelledby="hero-heading">
+<!-- 1. Hero: Search-focused Marketplace/Directory + Aurora Mesh Gradient (no external images) -->
+<section class="aurora-hero home-hero-section" aria-labelledby="hero-heading">
     <div class="container aurora-hero-inner">
-        <div class="row align-items-center gy-5">
-            <div class="col-lg-7">
+        <div class="row align-items-center gy-4">
+            <div class="col-lg-10 col-xl-9">
                 <span class="hero-eyebrow mb-3">
                     <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -27,96 +28,72 @@
                 </h1>
 
                 <p class="hero-lead mb-4">
-                    Trải nghiệm hành trình giới thiệu những bãi biển trong vắt, quần đảo san hô rực rỡ,
-                    di tích Chăm Pa cổ kính và ẩm thực đặc trưng của thành phố biển Nha Trang.
+                    Tra cứu nhanh bãi biển, hòn đảo, di tích Chăm Pa, ẩm thực địa phương và điểm vui chơi theo
+                    4 khu vực đặc trưng của thành phố biển Nha Trang.
                 </p>
 
-                <div class="d-flex flex-wrap gap-3">
-                    <a href="#story-chapters" class="btn btn-accent">
-                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <circle cx="12" cy="12" r="10" />
-                            <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-                        </svg>
-                        <span>Khám phá hành trình</span>
-                    </a>
+                <!-- Large Hero Search Form -->
+                <form asp-area=""
+                      asp-controller="Places"
+                      asp-action="Index"
+                      method="get"
+                      role="search"
+                      aria-label="Tìm kiếm địa điểm du lịch Nha Trang"
+                      class="hero-search-card mb-4">
+                    <div class="row g-2 align-items-stretch">
+                        <div class="col-12 col-md-6">
+                            <label for="home-search-keyword" class="visually-hidden">Từ khóa địa điểm</label>
+                            <div class="search-input-wrap">
+                                <svg class="ui-icon search-input-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8" />
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                </svg>
+                                <input id="home-search-keyword"
+                                       name="keyword"
+                                       type="search"
+                                       class="form-control hero-search-input"
+                                       placeholder="Tìm Hòn Mun, Tháp Bà Ponagar, chợ Đầm..."
+                                       autocomplete="off" />
+                            </div>
+                        </div>
 
-                    @if (isAdmin)
-                    {
-                        <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-ocean">
-                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <rect x="3" y="3" width="7" height="9" rx="1" />
-                                <rect x="14" y="3" width="7" height="5" rx="1" />
-                                <rect x="14" y="12" width="7" height="9" rx="1" />
-                                <rect x="3" y="16" width="7" height="5" rx="1" />
-                            </svg>
-                            <span>Vào trang quản trị</span>
-                        </a>
-                    }
-                    else if (!isAuthenticated)
-                    {
-                        <a asp-controller="Account" asp-action="Register" class="btn btn-outline-ocean">
-                            <span>Tạo tài khoản du khách</span>
-                        </a>
-                    }
-                </div>
-            </div>
+                        <div class="col-12 col-md-4">
+                            <label for="home-search-category" class="visually-hidden">Danh mục địa điểm</label>
+                            <select id="home-search-category" name="categoryId" class="form-select hero-search-select">
+                                <option value="">Tất cả danh mục</option>
+                                @foreach (var category in Model.Categories)
+                                {
+                                    <option value="@category.Id">@category.Name</option>
+                                }
+                            </select>
+                        </div>
 
-            <div class="col-lg-5">
-                <div class="aurora-panel">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <span class="story-chapter-tag mb-0">Bản đồ trải nghiệm</span>
-                        <span class="placeholder-pill">Tuần 2 &middot; Khung UI</span>
+                        <div class="col-12 col-md-2 d-grid">
+                            <button type="submit" class="btn btn-accent hero-search-btn">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <circle cx="11" cy="11" r="8" />
+                                    <line x1="21" y1="21" x2="16.65" y2="16.65" />
+                                </svg>
+                                <span>Tìm kiếm</span>
+                            </button>
+                        </div>
                     </div>
+                </form>
 
-                    <h2 class="h5 fw-bold mb-3">Ba lát cắt đặc trưng của vịnh Nha Trang</h2>
-
-                    <div class="d-flex flex-column gap-3">
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="story-card-icon mb-0 flex-shrink-0" aria-hidden="true">
-                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M2 16c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.4-2.2 6.8 0" />
-                                    <circle cx="12" cy="8" r="3.5" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 class="h6 fw-bold mb-1">Biển đảo &amp; Rạn san hô</h3>
-                                <p class="small mb-0 text-muted-token">
-                                    Bãi biển Trần Phú, Hòn Mun, Hòn Tằm và Bãi Dài xanh ngọc quanh năm.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="story-card-icon mb-0 flex-shrink-0" aria-hidden="true">
-                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M3 21h18" />
-                                    <path d="M5 21V9l7-6 7 6v12" />
-                                    <path d="M9 21v-6h6v6" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 class="h6 fw-bold mb-1">Di sản văn hóa Chăm Pa</h3>
-                                <p class="small mb-0 text-muted-token">
-                                    Tháp Bà Ponagar, Chùa Long Sơn, Nhà thờ Núi và Viện Hải dương học.
-                                </p>
-                            </div>
-                        </div>
-
-                        <div class="d-flex align-items-start gap-3">
-                            <span class="story-card-icon mb-0 flex-shrink-0" aria-hidden="true">
-                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M3 2v7c0 1.1.9 2 2 2h4a2 2 0 0 0 2-2V2" />
-                                    <path d="M7 2v20" />
-                                    <path d="M21 15V2a5 5 0 0 0-5 5v6c0 1.1.9 2 2 2h3Zm0 0v7" />
-                                </svg>
-                            </span>
-                            <div>
-                                <h3 class="h6 fw-bold mb-1">Ẩm thực &amp; Nghỉ dưỡng</h3>
-                                <p class="small mb-0 text-muted-token">
-                                    Bún chả cá, nem nướng Ninh Hòa, hải sản tươi sống và tắm bùn khoáng.
-                                </p>
-                            </div>
-                        </div>
+                <!-- Quick trust & region shortcuts -->
+                <div class="hero-quick-bar" aria-label="Lối tắt theo khu vực">
+                    <span class="hero-quick-label">Gợi ý nhanh:</span>
+                    <div class="region-chip-group">
+                        @foreach (var region in Model.Regions)
+                        {
+                            <a class="region-chip region-chip-compact"
+                               asp-area=""
+                               asp-controller="Places"
+                               asp-action="Index"
+                               asp-route-region="@region.Key">
+                                <span>@region.Label</span>
+                            </a>
+                        }
                     </div>
                 </div>
             </div>
@@ -124,143 +101,176 @@
     </div>
 </section>
 
-<!-- Chapters 1–3: Placeholders for PR #8, PR #9, PR #10 -->
-<section id="story-chapters" class="py-5" aria-labelledby="chapters-heading">
+<!-- 2. Địa điểm nổi bật (HOT + Featured từ GetFeaturedForHomeAsync(6)) -->
+<section id="featured-places" class="py-5" aria-labelledby="featured-places-heading">
     <div class="container">
-        <div class="row justify-content-between align-items-end mb-4 gy-2 story-chapter" data-story-chapter>
-            <div class="col-lg-8">
-                <span class="story-chapter-tag">Hành trình khám phá</span>
-                <h2 id="chapters-heading" class="h2 fw-bold mb-2">Ba phân khu tính năng công khai sắp ra mắt</h2>
+        <div class="section-header-row mb-4">
+            <div>
+                <span class="story-chapter-tag">Tuyển chọn hàng đầu</span>
+                <h2 id="featured-places-heading" class="h2 fw-bold mb-1">Địa điểm nổi bật</h2>
                 <p class="mb-0 text-muted-token">
-                    Các khối nội dung bên dưới đóng vai trò khung bố cục chuẩn cho các PR tiếp theo trong lộ trình phát triển.
+                    Ưu tiên hiển thị các điểm đến đang được cộng đồng quan tâm (HOT) và địa điểm tiêu biểu tại Nha Trang.
+                </p>
+            </div>
+
+            <a asp-area=""
+               asp-controller="Places"
+               asp-action="Index"
+               class="btn btn-outline-ocean">
+                <span>Xem tất cả (@Model.TotalPublishedPlaces)</span>
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                </svg>
+            </a>
+        </div>
+
+        @if (Model.FeaturedPlaces.Count > 0)
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                @foreach (var place in Model.FeaturedPlaces)
+                {
+                    <div class="col">
+                        @await Html.PartialAsync("~/Views/Places/_PlaceCard.cshtml", place)
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state-card">
+                <span class="empty-state-icon" aria-hidden="true">
+                    <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                    </svg>
+                </span>
+                <h3 class="h5 fw-bold mb-2">Chưa có địa điểm nổi bật nào</h3>
+                <p class="text-muted-token mb-4">
+                    Hệ thống sẽ sớm cập nhật thêm nhiều điểm đến hấp dẫn tại Nha Trang.
+                </p>
+                <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-primary">
+                    <span>Xem danh sách địa điểm</span>
+                </a>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- 3. Khám phá theo 4 khu vực -->
+<section id="explore-regions" class="py-5 home-band-surface" aria-labelledby="regions-heading">
+    <div class="container">
+        <div class="section-header-row mb-4">
+            <div>
+                <span class="story-chapter-tag">Bản đồ 4 phân khu</span>
+                <h2 id="regions-heading" class="h2 fw-bold mb-1">Khám phá theo khu vực</h2>
+                <p class="mb-0 text-muted-token">
+                    Chọn một trong bốn khu vực du lịch đặc trưng để lọc nhanh các điểm đến gần nhau cho lịch trình của bạn.
                 </p>
             </div>
         </div>
 
-        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-            <!-- Chapter 1: Địa điểm (PR #8) -->
-            <div class="col story-chapter" data-story-chapter>
-                <article class="story-card" aria-labelledby="chapter-places-title">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <span class="story-card-icon mb-0" aria-hidden="true">
-                            <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                                <circle cx="12" cy="10" r="3" />
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+            @foreach (var region in Model.Regions)
+            {
+                <div class="col">
+                    <a class="region-card"
+                       asp-area=""
+                       asp-controller="Places"
+                       asp-action="Index"
+                       asp-route-region="@region.Key">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="region-card-icon" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                            </span>
+                            <span class="region-count-badge">@region.PlaceCount địa điểm</span>
+                        </div>
+
+                        <h3 class="h5 fw-bold mb-1 region-card-title">@region.Label</h3>
+                        <p class="small fw-semibold text-link-token mb-2">@region.Tagline</p>
+                        <p class="small text-muted-token mb-3 flex-grow-1">@region.Description</p>
+
+                        <span class="region-card-cta">
+                            <span>Khám phá ngay</span>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                                <polyline points="12 5 19 12 12 19" />
                             </svg>
                         </span>
-                        <span class="placeholder-pill">Placeholder &middot; PR #8</span>
-                    </div>
+                    </a>
+                </div>
+            }
+        </div>
+    </div>
+</section>
 
-                    <span class="story-chapter-tag">Chương 1</span>
-                    <h3 id="chapter-places-title" class="h5 fw-bold mb-2">Địa điểm du lịch nổi bật</h3>
-                    <p class="mb-4 flex-grow-1 text-muted-token">
-                        Hiển thị danh sách top địa điểm nổi bật kèm ảnh bìa tỷ lệ 16:10, địa chỉ, lượt xem
-                        và trang chi tiết địa điểm tại <code>/Places/Details</code>.
+<!-- 4. Placeholder rõ cho Review cộng đồng (PR #12) -->
+<section class="py-5" aria-labelledby="community-review-heading">
+    <div class="container">
+        <div class="community-placeholder-band">
+            <div class="row align-items-center gy-4">
+                <div class="col-lg-8">
+                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                        <span class="story-chapter-tag mb-0">Cộng đồng du khách</span>
+                        <span class="placeholder-pill">Sắp ra mắt &middot; PR #12</span>
+                    </div>
+                    <h2 id="community-review-heading" class="h3 fw-bold mb-2">
+                        Góc chia sẻ trải nghiệm &amp; bài review từ du khách
+                    </h2>
+                    <p class="text-muted-token mb-0">
+                        Tính năng gửi bài review địa điểm kèm đánh giá sao và hình ảnh thực tế (có kiểm duyệt trước khi hiển thị công khai)
+                        sẽ được mở trong bản cập nhật tiếp theo.
                     </p>
-
-                    <div class="pt-3 border-top">
-                        <span class="small fw-semibold text-link-token">
-                            Sẵn sàng tích hợp dữ liệu thật ở PR #8
-                        </span>
-                    </div>
-                </article>
-            </div>
-
-            <!-- Chapter 2: Danh mục (PR #9) -->
-            <div class="col story-chapter" data-story-chapter>
-                <article class="story-card" aria-labelledby="chapter-categories-title">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <span class="story-card-icon mb-0" aria-hidden="true">
-                            <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <rect x="3" y="3" width="7" height="7" rx="1" />
-                                <rect x="14" y="3" width="7" height="7" rx="1" />
-                                <rect x="14" y="14" width="7" height="7" rx="1" />
-                                <rect x="3" y="14" width="7" height="7" rx="1" />
-                            </svg>
-                        </span>
-                        <span class="placeholder-pill">Placeholder &middot; PR #9</span>
-                    </div>
-
-                    <span class="story-chapter-tag">Chương 2</span>
-                    <h3 id="chapter-categories-title" class="h5 fw-bold mb-2">Danh mục trải nghiệm</h3>
-                    <p class="mb-4 flex-grow-1 text-muted-token">
-                        Phân nhóm trực quan theo chủ đề: Biển đảo, Di tích văn hóa, Ẩm thực địa phương,
-                        Khu vui chơi giải trí và Nghỉ dưỡng giúp du khách chọn nhanh điểm đến.
-                    </p>
-
-                    <div class="pt-3 border-top">
-                        <span class="small fw-semibold text-link-token">
-                            Sẵn sàng tích hợp bộ lọc danh mục ở PR #9
-                        </span>
-                    </div>
-                </article>
-            </div>
-
-            <!-- Chapter 3: Tìm kiếm (PR #10) -->
-            <div class="col story-chapter" data-story-chapter>
-                <article class="story-card" aria-labelledby="chapter-search-title">
-                    <div class="d-flex align-items-center justify-content-between mb-3">
-                        <span class="story-card-icon mb-0" aria-hidden="true">
-                            <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <circle cx="11" cy="11" r="8" />
-                                <line x1="21" y1="21" x2="16.65" y2="16.65" />
-                            </svg>
-                        </span>
-                        <span class="placeholder-pill">Placeholder &middot; PR #10</span>
-                    </div>
-
-                    <span class="story-chapter-tag">Chương 3</span>
-                    <h3 id="chapter-search-title" class="h5 fw-bold mb-2">Tìm kiếm &amp; Phân trang thông minh</h3>
-                    <p class="mb-4 flex-grow-1 text-muted-token">
-                        Tra cứu địa điểm theo từ khóa tiếng Việt, lọc kết hợp theo danh mục và duyệt kết quả
-                        mượt mà với thanh phân trang responsive trên mọi kích thước màn hình.
-                    </p>
-
-                    <div class="pt-3 border-top">
-                        <span class="small fw-semibold text-link-token">
-                            Sẵn sàng tích hợp tìm kiếm &amp; phân trang ở PR #10
-                        </span>
-                    </div>
-                </article>
+                </div>
+                <div class="col-lg-4 text-lg-end">
+                    <button type="button"
+                            class="btn btn-outline-ocean"
+                            disabled
+                            aria-disabled="true"
+                            title="Sắp ra mắt ở PR #12">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 20h9" />
+                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                        </svg>
+                        <span>Gửi bài review (Sắp ra mắt)</span>
+                    </button>
+                </div>
             </div>
         </div>
     </div>
 </section>
 
-<!-- Climax CTA -->
+<!-- 5. Climax CTA cuối trang -->
 <section class="pb-5" aria-labelledby="climax-cta-heading">
     <div class="container">
-        <div class="climax-cta-band story-chapter" data-story-chapter>
+        <div class="climax-cta-band">
             <div class="row align-items-center gy-4">
                 <div class="col-lg-8">
                     <h2 id="climax-cta-heading" class="h3 fw-bold mb-2">
-                        Sẵn sàng bắt đầu chuyến đi Nha Trang của bạn?
+                        Sẵn sàng lên lịch trình khám phá Nha Trang?
                     </h2>
                     <p class="mb-0">
-                        Đăng ký tài khoản thành viên hoặc đăng nhập để đồng hành cùng hệ thống giới thiệu du lịch Nha Trang.
+                        Duyệt trọn bộ địa điểm theo danh mục và khu vực, lưu lại các điểm dừng chân ấn tượng nhất cho chuyến đi sắp tới.
                     </p>
                 </div>
                 <div class="col-lg-4 text-lg-end">
                     <div class="d-flex flex-wrap gap-2 justify-content-lg-end">
+                        <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-accent">
+                            <span>Khám phá tất cả địa điểm</span>
+                        </a>
                         @if (isAdmin)
                         {
-                            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-accent">
-                                <span>Mở bảng điều khiển Admin</span>
+                            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-primary">
+                                <span>Mở quản trị</span>
                             </a>
                         }
-                        else if (isAuthenticated)
+                        else if (!isAuthenticated)
                         {
-                            <a href="#story-chapters" class="btn btn-primary">
-                                <span>Xem lộ trình tính năng</span>
-                            </a>
-                        }
-                        else
-                        {
-                            <a asp-controller="Account" asp-action="Register" class="btn btn-accent">
+                            <a asp-area="" asp-controller="Account" asp-action="Register" class="btn btn-primary">
                                 <span>Đăng ký miễn phí</span>
-                            </a>
-                            <a asp-controller="Account" asp-action="Login" class="btn btn-primary">
-                                <span>Đăng nhập</span>
                             </a>
                         }
                     </div>

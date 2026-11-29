@@ -1,0 +1,305 @@
+@model PlaceDetailViewModel
+@{
+    ViewData["Title"] = Model.Name;
+    var paragraphs = (Model.Description ?? string.Empty)
+        .Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+}
+
+<nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Index" asp-route-region="@Model.RegionKey">@Model.RegionLabel</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">@Model.Name</li>
+    </ol>
+</nav>
+
+<article class="place-detail-article">
+    <div class="row g-4">
+        <!-- Main Content Column -->
+        <div class="col-lg-8">
+            <div class="place-detail-hero mb-4">
+                @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+                {
+                    <img src="@Model.ImageUrl"
+                         alt="Ảnh giới thiệu @Model.Name tại @Model.RegionLabel"
+                         class="place-detail-img" />
+                }
+                else
+                {
+                    <div class="place-detail-placeholder" role="img" aria-label="Ảnh minh họa tạm cho địa điểm @Model.Name">
+                        <svg class="place-placeholder-svg place-placeholder-svg-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 16c2.2-2 4.4-2 6.6 0s4.4 2 6.6 0 4.4-2 6.8 0" />
+                            <path d="M2 20c2.2-1.8 4.4-1.8 6.6 0s4.4 1.8 6.6 0 4.4-1.8 6.8 0" />
+                            <circle cx="12" cy="8.5" r="3.5" />
+                        </svg>
+                        <span class="place-placeholder-label">Nha Trang Travel &middot; @Model.RegionLabel</span>
+                    </div>
+                }
+            </div>
+
+            <div class="place-detail-card mb-4">
+                <div class="place-detail-badges mb-3">
+                    @if (Model.IsHot)
+                    {
+                        <span class="badge-hot">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                            </svg>
+                            <span>HOT</span>
+                        </span>
+                    }
+
+                    <span class="place-badge place-badge-region">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <span>@Model.RegionLabel</span>
+                    </span>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
+                    {
+                        <span class="place-badge place-badge-category">@Model.CategoryName</span>
+                    }
+                </div>
+
+                <h1 class="place-detail-title mb-3">@Model.Name</h1>
+
+                <div class="place-detail-meta mb-4">
+                    @if (Model.Rating.HasValue)
+                    {
+                        <div class="place-rating-stars" aria-label="Đánh giá @Model.Rating trên 5 sao">
+                            @for (var star = 1; star <= 5; star++)
+                            {
+                                var filled = star <= Model.Rating.Value;
+                                <svg class="ui-icon ui-icon-sm @(filled ? "star-filled" : "star-empty")"
+                                     viewBox="0 0 24 24"
+                                     fill="@(filled ? "currentColor" : "none")"
+                                     stroke="currentColor"
+                                     stroke-width="1.8"
+                                     stroke-linecap="round"
+                                     stroke-linejoin="round"
+                                     aria-hidden="true">
+                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                </svg>
+                            }
+                            <span class="place-rating-value">@Model.Rating / 5</span>
+                        </div>
+                    }
+
+                    <span class="place-meta-item">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                        <span>@Model.ViewCount.ToString("N0") lượt xem</span>
+                    </span>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.AuthorName))
+                    {
+                        <span class="place-meta-item">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20 21a8 8 0 0 0-16 0" />
+                                <circle cx="12" cy="7" r="4" />
+                            </svg>
+                            <span>Đóng góp bởi @Model.AuthorName</span>
+                        </span>
+                    }
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.Summary))
+                {
+                    <p class="place-detail-summary mb-4">@Model.Summary</p>
+                }
+
+                <section aria-labelledby="description-heading" class="place-detail-description">
+                    <h2 id="description-heading" class="h4 fw-bold mb-3">Giới thiệu chi tiết</h2>
+                    @if (paragraphs.Length > 0)
+                    {
+                        foreach (var paragraph in paragraphs)
+                        {
+                            <p>@paragraph</p>
+                        }
+                    }
+                    else
+                    {
+                        <p class="text-muted-token">Thông tin mô tả chi tiết đang được cập nhật.</p>
+                    }
+                </section>
+            </div>
+
+            <!-- Placeholder: Đánh giá từ du khách (PR #12) -->
+            <section class="place-detail-card mb-4" aria-labelledby="tourist-reviews-heading">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                    <h2 id="tourist-reviews-heading" class="h4 fw-bold mb-0">Đánh giá từ du khách</h2>
+                    <span class="placeholder-pill">Sắp ra mắt &middot; PR #12</span>
+                </div>
+                <p class="text-muted-token mb-0">
+                    Khu vực hiển thị đánh giá và cho phép du khách gửi bài review trải nghiệm thực tế tại
+                    <strong>@Model.Name</strong> sẽ được bổ sung ở bản cập nhật tiếp theo (PR #12).
+                </p>
+            </section>
+        </div>
+
+        <!-- Info Sidebar Column -->
+        <aside class="col-lg-4" aria-label="Thông tin tham quan">
+            <div class="place-info-card mb-4">
+                <h2 class="h5 fw-bold mb-3">Thông tin tham quan</h2>
+
+                <dl class="place-info-list mb-0">
+                    <div class="place-info-row">
+                        <dt>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                <circle cx="12" cy="10" r="3" />
+                            </svg>
+                            <span>Địa chỉ</span>
+                        </dt>
+                        <dd>@Model.Address</dd>
+                    </div>
+
+                    <div class="place-info-row">
+                        <dt>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" />
+                                <polyline points="12 6 12 12 16 14" />
+                            </svg>
+                            <span>Giờ mở cửa</span>
+                        </dt>
+                        <dd>@(string.IsNullOrWhiteSpace(Model.OpeningHours) ? "Đang cập nhật" : Model.OpeningHours)</dd>
+                    </div>
+
+                    <div class="place-info-row">
+                        <dt>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M2 9a3 3 0 0 1 0 6v2a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-2a3 3 0 0 1 0-6V7a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2Z" />
+                                <path d="M13 5v2" />
+                                <path d="M13 17v2" />
+                                <path d="M13 11v2" />
+                            </svg>
+                            <span>Giá vé tham khảo</span>
+                        </dt>
+                        <dd>@(string.IsNullOrWhiteSpace(Model.TicketPrice) ? "Đang cập nhật" : Model.TicketPrice)</dd>
+                    </div>
+
+                    <div class="place-info-row">
+                        <dt>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="3 11 22 2 13 21 11 13 3 11" />
+                            </svg>
+                            <span>Khu vực</span>
+                        </dt>
+                        <dd>
+                            <a asp-area="" asp-controller="Places" asp-action="Index" asp-route-region="@Model.RegionKey">
+                                @Model.RegionLabel
+                            </a>
+                        </dd>
+                    </div>
+
+                    @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
+                    {
+                        <div class="place-info-row">
+                            <dt>
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                                </svg>
+                                <span>Danh mục</span>
+                            </dt>
+                            <dd>
+                                <a asp-area="" asp-controller="Places" asp-action="Index" asp-route-categoryId="@Model.CategoryId">
+                                    @Model.CategoryName
+                                </a>
+                            </dd>
+                        </div>
+                    }
+                </dl>
+            </div>
+
+            <!-- Donate Placeholder Card (PR #14) -->
+            <div class="place-info-card mb-4">
+                <div class="d-flex align-items-center justify-content-between gap-2 mb-2">
+                    <h2 class="h6 fw-bold mb-0">Ủng hộ &amp; đẩy tin nổi bật</h2>
+                    <span class="placeholder-pill">Sắp ra mắt</span>
+                </div>
+                @if (Model.DonationTotal > 0)
+                {
+                    <p class="small mb-2">
+                        Tổng ủng hộ đã ghi nhận: <strong>@Model.DonationTotal.ToString("N0") đ</strong>
+                    </p>
+                }
+                <p class="small text-muted-token mb-3">
+                    Tính năng ủng hộ bài viết để đẩy địa điểm lên vị trí HOT sẽ được kích hoạt ở bản cập nhật PR #14.
+                </p>
+                @{
+                    var donateAriaDisabled = Model.CanDonate ? null : "true";
+                }
+                <span class="d-grid" title="Sắp ra mắt">
+                    <button type="button"
+                            class="btn btn-accent"
+                            disabled="@(!Model.CanDonate)"
+                            aria-disabled="@donateAriaDisabled"
+                            title="Sắp ra mắt">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                        </svg>
+                        <span>Ủng hộ bài viết</span>
+                    </button>
+                </span>
+                <p class="small text-muted-token mt-2 mb-0">Sắp ra mắt &middot; PR #14</p>
+            </div>
+
+            <div class="d-grid">
+                <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="19" y1="12" x2="5" y2="12" />
+                        <polyline points="12 19 5 12 12 5" />
+                    </svg>
+                    <span>Quay lại danh sách địa điểm</span>
+                </a>
+            </div>
+        </aside>
+    </div>
+</article>
+
+<!-- Related Places -->
+@if (Model.Related.Count > 0)
+{
+    <section class="place-related-section mt-5 pt-4" aria-labelledby="related-places-heading">
+        <div class="section-header-row mb-4">
+            <div>
+                <span class="story-chapter-tag">Gợi ý mở rộng</span>
+                <h2 id="related-places-heading" class="h3 fw-bold mb-1">Địa điểm cùng loại</h2>
+                <p class="text-muted-token mb-0">
+                    Khám phá thêm những điểm đến khác thuộc nhóm @Model.CategoryName tại Nha Trang.
+                </p>
+            </div>
+
+            <a asp-area=""
+               asp-controller="Places"
+               asp-action="Index"
+               asp-route-categoryId="@Model.CategoryId"
+               class="btn btn-outline-ocean btn-sm">
+                <span>Xem thêm cùng loại</span>
+            </a>
+        </div>
+
+        <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+            @foreach (var relatedPlace in Model.Related)
+            {
+                <div class="col">
+                    @await Html.PartialAsync("_PlaceCard", relatedPlace)
+                </div>
+            }
+        </div>
+    </section>
+}
