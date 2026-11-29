@@ -1,4 +1,4 @@
-# AGENTS.md — Hướng dẫn cho AI Agent
+# AGENTS.md - Hướng dẫn cho AI Agent
 
 ## 1. Giới thiệu
 
@@ -27,7 +27,13 @@ Trước khi viết code, hãy đọc tài liệu trong `docs/` để nắm yêu
    python .agents/skills/ui-ux-pro-max/scripts/search.py "<mô tả trang>" --design-system -p "NhaTrangTravel"
    ```
 
-   Kết quả trả về pattern, style, colors, typography, hiệu ứng, anti-patterns và checklist. **Phải tuân theo kết quả này.** Nếu trên máy `python` không gọi được (ví dụ Windows chỉ có alias Microsoft Store), dùng `py -3` hoặc đường dẫn đầy đủ `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`.
+   Kết quả trả về pattern, style, colors, typography, hiệu ứng, anti-patterns và checklist. **Phải tuân theo kết quả này.**
+
+   Nếu lệnh `python` không chạy (một số shell cũ chưa nạp lại PATH sau khi cài Python), dùng đường dẫn đầy đủ:
+
+   ```text
+   %LOCALAPPDATA%\Programs\Python\Python312\python.exe
+   ```
 
 3. **Tuân thủ pre-delivery checklist** trong kết quả:
    - Không dùng emoji làm icon — dùng SVG (Heroicons/Lucide).
