@@ -207,36 +207,32 @@
     </div>
 </section>
 
-<!-- 4. Placeholder rõ cho Review cộng đồng (PR #12) -->
+<!-- 4. CTA gửi bài đánh giá từ cộng đồng du khách -->
 <section class="py-5" aria-labelledby="community-review-heading">
     <div class="container">
         <div class="community-placeholder-band">
             <div class="row align-items-center gy-4">
                 <div class="col-lg-8">
-                    <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
-                        <span class="story-chapter-tag mb-0">Cộng đồng du khách</span>
-                        <span class="placeholder-pill">Sắp ra mắt &middot; PR #12</span>
-                    </div>
+                    <span class="story-chapter-tag">Cộng đồng du khách</span>
                     <h2 id="community-review-heading" class="h3 fw-bold mb-2">
-                        Góc chia sẻ trải nghiệm &amp; bài review từ du khách
+                        Chia sẻ trải nghiệm của bạn tại Nha Trang
                     </h2>
                     <p class="text-muted-token mb-0">
-                        Tính năng gửi bài review địa điểm kèm đánh giá sao và hình ảnh thực tế (có kiểm duyệt trước khi hiển thị công khai)
-                        sẽ được mở trong bản cập nhật tiếp theo.
+                        Gửi bài đánh giá địa điểm kèm điểm sao và hình ảnh thực tế để giúp du khách khác lên kế hoạch dễ dàng hơn.
+                        Mọi bài viết đều được kiểm duyệt trước khi hiển thị công khai.
                     </p>
                 </div>
                 <div class="col-lg-4 text-lg-end">
-                    <button type="button"
-                            class="btn btn-outline-ocean"
-                            disabled
-                            aria-disabled="true"
-                            title="Sắp ra mắt ở PR #12">
+                    <a asp-area=""
+                       asp-controller="Places"
+                       asp-action="SubmitReview"
+                       class="btn btn-accent">
                         <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
                         </svg>
-                        <span>Gửi bài review (Sắp ra mắt)</span>
-                    </button>
+                        <span>Gửi bài giới thiệu</span>
+                    </a>
                 </div>
             </div>
         </div>
