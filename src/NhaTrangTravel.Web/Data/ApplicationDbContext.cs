@@ -1,0 +1,249 @@
+using Microsoft.EntityFrameworkCore;
+using NhaTrangTravel.Web.Models;
+
+namespace NhaTrangTravel.Web.Data;
+
+public class ApplicationDbContext : DbContext
+{
+    public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options)
+        : base(options)
+    {
+    }
+
+    public DbSet<User> Users => Set<User>();
+
+    public DbSet<Category> Categories => Set<Category>();
+
+    public DbSet<Place> Places => Set<Place>();
+
+    protected override void OnModelCreating(ModelBuilder modelBuilder)
+    {
+        base.OnModelCreating(modelBuilder);
+
+        ConfigureUser(modelBuilder);
+        ConfigureCategory(modelBuilder);
+        ConfigurePlace(modelBuilder);
+    }
+
+    private static void ConfigureUser(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<User>(entity =>
+        {
+            entity.ToTable("Users", table =>
+            {
+                table.HasCheckConstraint("CK_Users_Role", "[Role] IN (N'Admin', N'User')");
+            });
+
+            entity.HasKey(u => u.Id)
+                .HasName("PK_Users");
+
+            entity.Property(u => u.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(u => u.Username)
+                .IsRequired()
+                .HasMaxLength(50)
+                .IsUnicode(true);
+
+            entity.Property(u => u.Email)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(u => u.PasswordHash)
+                .IsRequired()
+                .HasMaxLength(255)
+                .IsUnicode(true);
+
+            entity.Property(u => u.FullName)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(u => u.Role)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(true)
+                .HasDefaultValue("User")
+                .ValueGeneratedNever();
+
+            entity.Property(u => u.IsActive)
+                .IsRequired()
+                .HasDefaultValue(true)
+                .ValueGeneratedNever();
+
+            entity.Property(u => u.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(u => u.UpdatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasIndex(u => u.Username)
+                .IsUnique()
+                .HasDatabaseName("UQ_Users_Username");
+
+            entity.HasIndex(u => u.Email)
+                .IsUnique()
+                .HasDatabaseName("UQ_Users_Email");
+        });
+    }
+
+    private static void ConfigureCategory(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Category>(entity =>
+        {
+            entity.ToTable("Categories");
+
+            entity.HasKey(c => c.Id)
+                .HasName("PK_Categories");
+
+            entity.Property(c => c.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(c => c.Name)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(c => c.Slug)
+                .IsRequired()
+                .HasMaxLength(120)
+                .IsUnicode(true);
+
+            entity.Property(c => c.Description)
+                .HasMaxLength(500)
+                .IsUnicode(true);
+
+            entity.Property(c => c.DisplayOrder)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(c => c.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(c => c.UpdatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasIndex(c => c.Name)
+                .IsUnique()
+                .HasDatabaseName("UQ_Categories_Name");
+
+            entity.HasIndex(c => c.Slug)
+                .IsUnique()
+                .HasDatabaseName("UQ_Categories_Slug");
+        });
+    }
+
+    private static void ConfigurePlace(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Place>(entity =>
+        {
+            entity.ToTable("Places", table =>
+            {
+                table.HasCheckConstraint("CK_Places_ViewCount", "[ViewCount] >= 0");
+            });
+
+            entity.HasKey(p => p.Id)
+                .HasName("PK_Places");
+
+            entity.Property(p => p.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(p => p.Name)
+                .IsRequired()
+                .HasMaxLength(150)
+                .IsUnicode(true);
+
+            entity.Property(p => p.Slug)
+                .IsRequired()
+                .HasMaxLength(180)
+                .IsUnicode(true);
+
+            entity.Property(p => p.Summary)
+                .IsRequired()
+                .HasMaxLength(300)
+                .IsUnicode(true);
+
+            entity.Property(p => p.Description)
+                .IsRequired()
+                .HasColumnType("nvarchar(max)");
+
+            entity.Property(p => p.Address)
+                .IsRequired()
+                .HasMaxLength(255)
+                .IsUnicode(true);
+
+            entity.Property(p => p.ImageUrl)
+                .HasMaxLength(500)
+                .IsUnicode(true);
+
+            entity.Property(p => p.OpeningHours)
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(p => p.TicketPrice)
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(p => p.IsFeatured)
+                .IsRequired()
+                .HasDefaultValue(false);
+
+            entity.Property(p => p.IsPublished)
+                .IsRequired()
+                .HasDefaultValue(true)
+                .ValueGeneratedNever();
+
+            entity.Property(p => p.ViewCount)
+                .IsRequired()
+                .HasDefaultValue(0);
+
+            entity.Property(p => p.CategoryId)
+                .IsRequired();
+
+            entity.Property(p => p.CreatedByUserId)
+                .IsRequired();
+
+            entity.Property(p => p.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(p => p.UpdatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasOne(p => p.Category)
+                .WithMany(c => c.Places)
+                .HasForeignKey(p => p.CategoryId)
+                .HasConstraintName("FK_Places_Categories")
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(p => p.CreatedByUser)
+                .WithMany(u => u.Places)
+                .HasForeignKey(p => p.CreatedByUserId)
+                .HasConstraintName("FK_Places_Users")
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasIndex(p => p.Slug)
+                .IsUnique()
+                .HasDatabaseName("UQ_Places_Slug");
+
+            entity.HasIndex(p => p.CategoryId)
+                .HasDatabaseName("IX_Places_CategoryId");
+
+            entity.HasIndex(p => p.CreatedByUserId)
+                .HasDatabaseName("IX_Places_CreatedByUserId");
+
+            entity.HasIndex(p => new { p.IsPublished, p.IsFeatured, p.CreatedAt })
+                .IsDescending(false, false, true)
+                .HasDatabaseName("IX_Places_Published_Featured");
+
+            entity.HasIndex(p => p.Name)
+                .HasDatabaseName("IX_Places_Name");
+        });
+    }
+}
