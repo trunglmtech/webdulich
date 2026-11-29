@@ -15,7 +15,7 @@
                 <h1 id="dashboard-welcome-title" class="h3 fw-bold mb-1">
                     Xin chào, @displayName
                 </h1>
-                <p class="mb-0" style="color: var(--color-muted-foreground);">
+                <p class="mb-0 text-muted-token">
                     Khung giao diện quản trị đã sẵn sàng. Dữ liệu thống kê thực tế từ SQL Server sẽ được kết nối ở PR #11.
                 </p>
             </div>
@@ -40,10 +40,10 @@
                     <span class="placeholder-pill">TODO PR #11</span>
                 </div>
                 <div>
-                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Tổng số địa điểm</div>
+                    <div class="small fw-semibold text-muted-token">Tổng số địa điểm</div>
                     <div class="admin-stat-value">&mdash;</div>
                 </div>
-                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                <p class="small mb-0 text-muted-token">
                     Thống kê địa điểm du lịch đang hiển thị và tạm ẩn sẽ nạp từ <code>PlaceService</code>.
                 </p>
             </article>
@@ -63,10 +63,10 @@
                     <span class="placeholder-pill">TODO PR #11</span>
                 </div>
                 <div>
-                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Danh mục du lịch</div>
+                    <div class="small fw-semibold text-muted-token">Danh mục du lịch</div>
                     <div class="admin-stat-value">&mdash;</div>
                 </div>
-                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                <p class="small mb-0 text-muted-token">
                     Số lượng nhóm danh mục (Biển đảo, Di tích, Ẩm thực...) sẽ nạp từ <code>CategoryService</code>.
                 </p>
             </article>
@@ -84,10 +84,10 @@
                     <span class="placeholder-pill">TODO PR #11</span>
                 </div>
                 <div>
-                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Tổng lượt xem</div>
+                    <div class="small fw-semibold text-muted-token">Tổng lượt xem</div>
                     <div class="admin-stat-value">&mdash;</div>
                 </div>
-                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                <p class="small mb-0 text-muted-token">
                     Tổng lượt xem địa điểm và bảng 5 địa điểm cập nhật gần nhất sẽ bổ sung ở PR #11.
                 </p>
             </article>
@@ -98,7 +98,7 @@
 <section aria-labelledby="dashboard-roadmap-heading">
     <div class="aurora-panel">
         <h2 id="dashboard-roadmap-heading" class="h5 fw-bold mb-2">Lộ trình tính năng quản trị</h2>
-        <p class="small mb-0" style="color: var(--color-muted-foreground);">
+        <p class="small mb-0 text-muted-token">
             Các mục <strong>Địa điểm</strong> và <strong>Danh mục</strong> trên thanh bên trái là placeholder có chủ đích cho các PR CRUD quản trị tiếp theo.
             Mọi tuyến dưới <code>/Admin/*</code> hiện đã được bảo vệ bằng <code>[Authorize(Roles = "Admin")]</code> và Anti-Forgery Token.
         </p>
