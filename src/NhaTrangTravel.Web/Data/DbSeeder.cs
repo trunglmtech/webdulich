@@ -42,7 +42,7 @@ public static class DbSeeder
     {
         ("Biển & Đảo", "bien-va-dao", "Những bãi biển, vịnh và hòn đảo nổi tiếng quanh thành phố Nha Trang.", 1),
         ("Di tích & Tâm linh", "di-tich-va-tam-linh", "Di tích lịch sử, đền tháp Chăm Pa và các ngôi chùa, nhà thờ lâu đời.", 2),
-        ("Danh lam thắng cảnh", "danh-lam-thang-canh", "Thắng cảnh thiên nhiên với núi đá, thác nước và đồi chè xanh mát.", 3),
+        ("Danh lam thắng cảnh", "danh-lam-thang-canh", "Núi đá, thác nước và những thắng cảnh thiên nhiên hoang sơ quanh Nha Trang.", 3),
         ("Ẩm thực & Chợ", "am-thuc-va-cho", "Chợ truyền thống, làng chài và đặc sản ẩm thực địa phương Nha Trang.", 4),
         ("Vui chơi & Giải trí", "vui-choi-va-giai-tri", "Công viên giải trí, khu vui chơi và điểm đến dành cho cả gia đình.", 5)
     };
@@ -221,19 +221,63 @@ public static class DbSeeder
 
         await SeedUsersAsync(db, hasher, logger);
         await SeedCategoriesAsync(db, logger);
+        // Places depend on categories and the admin account, so run last and re-read ids.
         await SeedPlacesAsync(db, logger);
+    }
+
+    /// <summary>
+    /// Saves pending inserts inside a transaction and tolerates an already-satisfied insertion.
+    /// If a concurrent seeder (or a pre-existing row) trips a unique constraint, the pending
+    /// entries are discarded with a warning instead of crashing the caller.
+    /// </summary>
+    private static async Task<int> SaveAdditionsAsync(ApplicationDbContext db, ILogger logger, string group)
+    {
+        var strategy = db.Database.CreateExecutionStrategy();
+        try
+        {
+            return await strategy.ExecuteAsync(async () =>
+            {
+                // In-memory providers (used by tests) reject explicit transactions, so only
+                // wrap the save in one when the provider supports it.
+                var supportsTransactions = db.Database.ProviderName != "Microsoft.EntityFrameworkCore.InMemory";
+                if (!supportsTransactions)
+                {
+                    return await db.SaveChangesAsync();
+                }
+
+                await using var transaction = await db.Database.BeginTransactionAsync();
+                var added = await db.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return added;
+            });
+        }
+        catch (DbUpdateException ex)
+        {
+            // A unique constraint clash means the rows were inserted elsewhere already.
+            foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State == EntityState.Added).ToList())
+            {
+                entry.State = EntityState.Detached;
+            }
+
+            logger.LogWarning(ex, "Seed {Group}: unique constraint clash, rows already exist; skipped.", group);
+            return 0;
+        }
     }
 
     private static async Task SeedUsersAsync(ApplicationDbContext db, IPasswordHashService hasher, ILogger logger)
     {
-        var existingUsernames = await db.Users
-            .Select(u => u.Username)
-            .ToListAsync();
+        var existingUsernames = new HashSet<string>(
+            await db.Users.Select(u => u.Username).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
+        var existingEmails = new HashSet<string>(
+            await db.Users.Select(u => u.Email).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
 
         var toAdd = new List<User>();
         foreach (var account in SampleAccounts)
         {
-            if (existingUsernames.Contains(account.Username, StringComparer.OrdinalIgnoreCase))
+            // Natural keys: Username and Email are both unique indexes.
+            if (existingUsernames.Contains(account.Username) || existingEmails.Contains(account.Email))
             {
                 continue;
             }
@@ -257,20 +301,23 @@ public static class DbSeeder
         }
 
         db.Users.AddRange(toAdd);
-        await db.SaveChangesAsync();
-        logger.LogInformation("Seed users: added {Added} sample account(s).", toAdd.Count);
+        var added = await SaveAdditionsAsync(db, logger, "users");
+        if (added > 0)
+        {
+            logger.LogInformation("Seed users: added {Added} sample account(s).", added);
+        }
     }
 
     private static async Task SeedCategoriesAsync(ApplicationDbContext db, ILogger logger)
     {
-        var existingSlugs = await db.Categories
-            .Select(c => c.Slug)
-            .ToListAsync();
+        var existingSlugs = new HashSet<string>(
+            await db.Categories.Select(c => c.Slug).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
 
         var toAdd = new List<Category>();
         foreach (var category in SampleCategories)
         {
-            if (existingSlugs.Contains(category.Slug, StringComparer.OrdinalIgnoreCase))
+            if (existingSlugs.Contains(category.Slug))
             {
                 continue;
             }
@@ -292,8 +339,11 @@ public static class DbSeeder
         }
 
         db.Categories.AddRange(toAdd);
-        await db.SaveChangesAsync();
-        logger.LogInformation("Seed categories: added {Added} sample category(ies).", toAdd.Count);
+        var added = await SaveAdditionsAsync(db, logger, "categories");
+        if (added > 0)
+        {
+            logger.LogInformation("Seed categories: added {Added} sample category(ies).", added);
+        }
     }
 
     private static async Task SeedPlacesAsync(ApplicationDbContext db, ILogger logger)
@@ -312,14 +362,15 @@ public static class DbSeeder
             return;
         }
 
-        var existingSlugs = await db.Places
-            .Select(p => p.Slug)
-            .ToListAsync();
+        var existingSlugs = new HashSet<string>(
+            await db.Places.Select(p => p.Slug).ToListAsync(),
+            StringComparer.OrdinalIgnoreCase);
 
         var toAdd = new List<Place>();
         foreach (var seed in SamplePlaces)
         {
-            if (existingSlugs.Contains(seed.Slug, StringComparer.OrdinalIgnoreCase))
+            // Natural key: place Slug is a unique index.
+            if (existingSlugs.Contains(seed.Slug))
             {
                 continue;
             }
@@ -359,8 +410,11 @@ public static class DbSeeder
         }
 
         db.Places.AddRange(toAdd);
-        await db.SaveChangesAsync();
-        logger.LogInformation("Seed places: added {Added} sample place(s).", toAdd.Count);
+        var added = await SaveAdditionsAsync(db, logger, "places");
+        if (added > 0)
+        {
+            logger.LogInformation("Seed places: added {Added} sample place(s).", added);
+        }
     }
 
     private sealed record SeedPlace(
