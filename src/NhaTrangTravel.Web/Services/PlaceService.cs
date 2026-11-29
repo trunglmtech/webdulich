@@ -1,0 +1,152 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using NhaTrangTravel.Web.Data;
+using NhaTrangTravel.Web.Models;
+
+namespace NhaTrangTravel.Web.Services;
+
+public sealed class PlaceService : IPlaceService
+{
+    private readonly ApplicationDbContext _db;
+    private readonly TimeProvider _timeProvider;
+
+    [ActivatorUtilitiesConstructor]
+    public PlaceService(ApplicationDbContext db)
+        : this(db, TimeProvider.System)
+    {
+    }
+
+    public PlaceService(ApplicationDbContext db, TimeProvider timeProvider)
+    {
+        ArgumentNullException.ThrowIfNull(db);
+        ArgumentNullException.ThrowIfNull(timeProvider);
+        _db = db;
+        _timeProvider = timeProvider;
+    }
+
+    public async Task<PagedResult<Place>> GetPagedAsync(PlaceQuery query, CancellationToken ct = default)
+    {
+        ArgumentNullException.ThrowIfNull(query);
+
+        var page = query.Page < 1 ? 1 : query.Page;
+        var pageSize = query.PageSize < 1
+            ? PlaceQuery.DefaultPageSize
+            : Math.Min(query.PageSize, PlaceQuery.MaxPageSize);
+
+        var placesQuery = PublicPlaces();
+
+        if (query.CategoryId.HasValue)
+        {
+            placesQuery = placesQuery.Where(p => p.CategoryId == query.CategoryId.Value);
+        }
+
+        // Lọc khu vực theo RegionType: nếu đầu vào null/rỗng/không hợp lệ thì bỏ qua filter (fallback "tất cả").
+        if (RegionLabels.TryNormalize(query.Region, out var normalizedRegion))
+        {
+            placesQuery = placesQuery.Where(p => p.Region == normalizedRegion);
+        }
+
+        var keyword = query.Keyword?.Trim();
+        if (!string.IsNullOrEmpty(keyword))
+        {
+            var pattern = BuildLikePattern(keyword);
+            placesQuery = placesQuery.Where(p =>
+                EF.Functions.Like(p.Name, pattern, @"\") ||
+                EF.Functions.Like(p.Summary, pattern, @"\") ||
+                EF.Functions.Like(p.Description, pattern, @"\"));
+        }
+
+        var totalCount = await placesQuery.CountAsync(ct);
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var items = await ApplyPriorityOrdering(placesQuery, nowUtc)
+            .Skip((page - 1) * pageSize)
+            .Take(pageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<Place>(items, totalCount, page, pageSize);
+    }
+
+    public Task<Place?> GetPublishedByIdAsync(int id, CancellationToken ct = default)
+    {
+        return PublicPlaces()
+            .FirstOrDefaultAsync(p => p.Id == id, ct);
+    }
+
+    public async Task<IReadOnlyList<Place>> GetFeaturedForHomeAsync(int limit, CancellationToken ct = default)
+    {
+        if (limit <= 0)
+        {
+            return Array.Empty<Place>();
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+
+        // Lấy cả bài đang HOT (BoostUntil > nowUtc, kể cả khi IsFeatured = false) lẫn bài nổi bật (IsFeatured = true).
+        var homeQuery = PublicPlaces()
+            .Where(p => p.IsFeatured || (p.BoostUntil != null && p.BoostUntil > nowUtc));
+
+        return await ApplyPriorityOrdering(homeQuery, nowUtc)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
+    public async Task<IReadOnlyList<Place>> GetRelatedAsync(int placeId, int limit, CancellationToken ct = default)
+    {
+        if (limit <= 0)
+        {
+            return Array.Empty<Place>();
+        }
+
+        var categoryId = await _db.Places
+            .AsNoTracking()
+            .Where(p => p.Id == placeId && p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved)
+            .Select(p => (int?)p.CategoryId)
+            .FirstOrDefaultAsync(ct);
+
+        if (!categoryId.HasValue)
+        {
+            return Array.Empty<Place>();
+        }
+
+        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
+        var relatedQuery = PublicPlaces()
+            .Where(p => p.CategoryId == categoryId.Value && p.Id != placeId);
+
+        return await ApplyPriorityOrdering(relatedQuery, nowUtc)
+            .Take(limit)
+            .ToListAsync(ct);
+    }
+
+    /// <summary>
+    /// Quy tắc truy vấn công khai bắt buộc (bảo toàn INV-3):
+    /// chỉ trả bản ghi đã xuất bản và đã được duyệt.
+    /// </summary>
+    private IQueryable<Place> PublicPlaces() =>
+        _db.Places
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved);
+
+    private static IOrderedQueryable<Place> ApplyPriorityOrdering(IQueryable<Place> query, DateTime nowUtc)
+    {
+        // Tránh bẫy NULL / hết hạn của LINQ & SQL: KHÔNG dùng OrderByDescending(p => p.BoostUntil)
+        // vì giá trị NULL hoặc mốc BoostUntil <= nowUtc sẽ bị xếp sai ưu tiên so với bài không boost.
+        // Biểu thức boolean (BoostUntil != null && BoostUntil > nowUtc) đảm bảo chỉ bài đang còn hạn HOT mới đứng đầu.
+        return query
+            .OrderByDescending(p => p.BoostUntil != null && p.BoostUntil > nowUtc)
+            .ThenByDescending(p => p.IsFeatured)
+            .ThenByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id);
+    }
+
+    private static string BuildLikePattern(string keyword)
+    {
+        var escaped = keyword
+            .Replace(@"\", @"\\")
+            .Replace("%", @"\%")
+            .Replace("_", @"\_")
+            .Replace("[", @"\[");
+        return $"%{escaped}%";
+    }
+}
