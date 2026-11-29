@@ -49,8 +49,10 @@ gantt
 |---|---|---|---|---|
 | 1.1. Hoàn thiện bộ tài liệu phân tích – thiết kế & GitHub templates *(PR hiện tại)* | **AGY / Opus 5.5** | Sinh viên + **AGY / Opus 5.5** | `ao/clo-docs/plan` *(hoặc `docs/plan`)* | `PR #1`: `docs(plan): initialize project documentation and 8-week plan` |
 | 1.2. Khởi tạo solution `NhaTrangTravel.sln`, project `NhaTrangTravel.Web` (ASP.NET Core 8 MVC), `NhaTrangTravel.Tests` (xUnit), cấu hình cấu trúc thư mục MVC + Area `Admin` + Security headers cơ bản | **AGY / Neon** | **AGY / Opus 5.5** | `feat/init-mvc-solution` | `PR #2`: `feat(core): scaffold ASP.NET Core 8 MVC solution and test project` |
-| 1.3. Xây dựng Entities (`User`, `Category`, `Place`), `ApplicationDbContext` với Fluent API (constraints, `NVARCHAR`, `UNIQUE`, FK `Restrict`, indexes) và tạo Initial Migration SQL Server | **AGY / Neon** | **AGY / Opus 5.5** | `feat/efcore-schema-migrations` | `PR #3`: `feat(db): add 3-table SQL Server schema and EF Core initial migration` |
-| 1.4. Viết `DbSeeder` tạo tài khoản mẫu (`admin`, `user01` với BCrypt), 5 danh mục và 12+ địa điểm du lịch Nha Trang kèm ảnh mẫu cục bộ | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/seed-nhatrang-data` | `PR #4`: `feat(seed): add sample Nha Trang categories, places, and accounts` |
+| 1.3. Xây dựng Entities (`User`, `Category`, `Place`), `ApplicationDbContext` với Fluent API (constraints, `NVARCHAR`, `UNIQUE`, FK `Restrict`, indexes), tạo Initial Migration SQL Server; **đồng thời** thêm package `BCrypt.Net-Next`, `IPasswordHashService` / `BcryptPasswordHashService` (work factor 12) + đăng ký DI và unit test hash/verify | **AGY / Neon** | **AGY / Opus 5.5** | `feat/efcore-schema-migrations` | `PR #3`: `feat(db): add 3-table SQL Server schema, EF Core initial migration, and BCrypt hash service` |
+| 1.4. Viết `DbSeeder` tạo tài khoản mẫu (`admin`, `user01`) — **gọi `IPasswordHashService` có sẵn từ PR #3** (không seed plaintext), 5 danh mục và 12+ địa điểm du lịch Nha Trang kèm ảnh mẫu cục bộ. *Phụ thuộc: merge sau PR #3.* | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/seed-nhatrang-data` | `PR #4`: `feat(seed): add sample Nha Trang categories, places, and accounts` |
+
+> **Thứ tự phụ thuộc Tuần 1**: PR #1 → PR #2 → PR #3 (schema + BCrypt) → PR #4 (seed). Mỗi PR tạo nhánh từ `main` sau khi PR trước đã merge.
 
 - **Deliverable kiểm chứng được**:
   - `dotnet build` thành công không cảnh báo lỗi; chạy `dotnet ef database update` sinh đúng 3 bảng `Users`, `Categories`, `Places` trên SQL Server kèm dữ liệu mẫu.
@@ -67,7 +69,7 @@ gantt
 
 | Đầu việc | Người/Model thực hiện | Review | Nhánh Git | PR dự kiến |
 |---|---|---|---|---|
-| 2.1. Cài đặt `BcryptPasswordHashService`, `AuthService`, cấu hình Cookie Authentication (`HttpOnly`, `SameSite=Lax`), `AccountController`, `AdminBaseController` (`[Authorize(Roles="Admin")]`) và Anti-Forgery toàn cục | **AGY / Neon** | **AGY / Opus 5.5** | `feat/auth-rbac-security` | `PR #5`: `feat(auth): implement Cookie authentication, BCrypt hashing, and Admin RBAC` |
+| 2.1. Cài đặt `AuthService` (dùng lại `IPasswordHashService` từ PR #3), cấu hình Cookie Authentication (`HttpOnly`, `SameSite=Lax`), `AccountController`, `AdminBaseController` (`[Authorize(Roles="Admin")]`) và Anti-Forgery toàn cục | **AGY / Neon** | **AGY / Opus 5.5** | `feat/auth-rbac-security` | `PR #5`: `feat(auth): implement Cookie authentication, login throttling, and Admin RBAC` |
 | 2.2. Xây dựng giao diện Razor View `Login.cshtml`, `Register.cshtml`, `AccessDenied.cshtml` và thanh trạng thái đăng nhập/đăng xuất trên `_Layout.cshtml` | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/auth-views-ui` | `PR #6`: `feat(ui): add responsive Login, Register, and AccessDenied views` |
 
 - **Deliverable kiểm chứng được**:
@@ -75,19 +77,19 @@ gantt
   - Mật khẩu trong bảng `Users` trên SQL Server lưu ở dạng BCrypt (`$2a$12$...`).
   - Báo cáo tuần 2.
 - **Test cần chạy**:
-  - Unit/Integration test tự động cho `AuthService`, `BcryptPasswordHashService` và route `/Admin`.
-  - Chạy thủ công test case **TC-01, TC-02, TC-03, TC-04, TC-05, TC-19, TC-20, TC-22**.
+  - Unit/Integration test tự động cho `AuthService`, khóa tạm khi đăng nhập sai nhiều lần và route `/Admin`.
+  - Chạy thủ công test case **TC-01, TC-02, TC-03, TC-04, TC-05, TC-19, TC-20, TC-22, TC-26**.
 
 ---
 
 ### Tuần 3: Giao diện công khai – Trang chủ, Danh sách & Chi tiết địa điểm
-- **Mục tiêu**: Hoàn thiện trải nghiệm xem địa điểm du lịch Nha Trang cho khách truy cập (UC-01, UC-02, UC-03).
+- **Mục tiêu**: Hoàn thiện trải nghiệm xem địa điểm du lịch Nha Trang cho khách truy cập (UC-01, UC-02, UC-03), **bao gồm phân trang cơ bản và lọc theo loại** để TC-07 kiểm chứng được ngay trong tuần này. *(Quyết định B3b: giữ TC-07 ở Tuần 3 và đưa phân trang cơ bản vào PR #7/#8; Tuần 4 chỉ còn tìm kiếm kết hợp lọc nâng cao + polish mobile.)*
 - **Đầu việc, phân công & PR dự kiến**:
 
 | Đầu việc | Người/Model thực hiện | Review | Nhánh Git | PR dự kiến |
 |---|---|---|---|---|
-| 3.1. Cài đặt `PlaceService` (truy vấn trang chủ, danh sách, chi tiết, tăng `ViewCount`, gợi ý địa điểm liên quan), `HomeController` và `PlacesController` | **AGY / Neon** | **AGY / Opus 5.5** | `feat/public-places-backend` | `PR #7`: `feat(places): implement public place query services and controllers` |
-| 3.2. Thiết kế giao diện Bootstrap 5 (`_Layout.cshtml`, `site.css`, `Home/Index.cshtml`, `Places/Index.cshtml`, `Places/Details.cshtml`, `NotFound.cshtml`) | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/public-views-ui` | `PR #8`: `feat(ui): build public home, place list, and detail views` |
+| 3.1. Cài đặt `PlaceService` (truy vấn trang chủ, danh sách, chi tiết, tăng `ViewCount`, gợi ý địa điểm liên quan), mô hình **`PagedResult<T>` + phân trang cơ bản** và lọc theo `categoryId`, `HomeController` và `PlacesController` | **AGY / Neon** | **AGY / Opus 5.5** | `feat/public-places-backend` | `PR #7`: `feat(places): implement public place queries, basic pagination, and controllers` |
+| 3.2. Thiết kế giao diện Bootstrap 5 (`_Layout.cshtml`, `site.css`, `Home/Index.cshtml`, `Places/Index.cshtml`, `Places/Details.cshtml`, `NotFound.cshtml`) và **partial `_Pagination.cshtml` cơ bản** | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/public-views-ui` | `PR #8`: `feat(ui): build public home, place list with pagination, and detail views` |
 
 - **Deliverable kiểm chứng được**:
   - Người dùng xem được trang chủ, danh sách địa điểm, chi tiết địa điểm kèm ảnh, giá vé, giờ mở cửa, địa điểm cùng loại; ID không tồn tại trả về trang 404 thân thiện.
@@ -104,8 +106,8 @@ gantt
 
 | Đầu việc | Người/Model thực hiện | Review | Nhánh Git | PR dự kiến |
 |---|---|---|---|---|
-| 4.1. Hoàn thiện logic tìm kiếm tiếng Việt (`keyword` + `categoryId`), mô hình `PagedResult<T>`, chuẩn hóa tham số trang và giữ trạng thái query string | **AGY / Neon** | **AGY / Opus 5.5** | `feat/search-filter-pagination` | `PR #9`: `feat(search): implement keyword search, category filter, and pagination` |
-| 4.2. Hoàn thiện `_Pagination.cshtml`, thanh tìm kiếm/lọc, trạng thái rỗng (empty state) và tinh chỉnh CSS responsive trên mobile `375px` & tablet `768px` | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/mobile-responsive-polish` | `PR #10`: `style(ui): polish search bar, pagination, and mobile responsiveness` |
+| 4.1. Hoàn thiện logic tìm kiếm tiếng Việt (`keyword` kết hợp `categoryId`), tái sử dụng `PagedResult<T>` từ Tuần 3, chuẩn hóa tham số trang và giữ trạng thái query string khi chuyển trang | **AGY / Neon** | **AGY / Opus 5.5** | `feat/search-filter-advanced` | `PR #9`: `feat(search): implement keyword search combined with category filter` |
+| 4.2. Nâng cấp `_Pagination.cshtml` (giữ query string), thanh tìm kiếm/lọc, trạng thái rỗng (empty state) và tinh chỉnh CSS responsive trên mobile `375px` & tablet `768px` | **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `feat/mobile-responsive-polish` | `PR #10`: `style(ui): polish search bar, pagination, and mobile responsiveness` |
 
 - **Deliverable kiểm chứng được**:
   - Tìm kiếm từ khóa có kết quả / không có kết quả hoạt động chính xác; chuyển trang giữ nguyên từ khóa & danh mục; giao diện không vỡ khung trên Chrome DevTools mobile (`375x667`).
@@ -130,7 +132,7 @@ gantt
   - Báo cáo tuần 5.
 - **Test cần chạy**:
   - Unit test `VietnameseSlugService` và `CategoryService` (trùng tên, chặn xóa khi có `Places`).
-  - Chạy thủ công **TC-18, TC-19, TC-20**.
+  - Chạy thủ công **TC-18, TC-19, TC-20, TC-25**.
 
 ---
 
@@ -148,25 +150,25 @@ gantt
   - Báo cáo tuần 6.
 - **Test cần chạy**:
   - Unit test `LocalFileUploadService` (magic bytes JPG/PNG/WebP, reject `.exe`, reject >5MB).
-  - Chạy thủ công **TC-13, TC-14, TC-15, TC-16, TC-17, TC-21**.
+  - Chạy thủ công **TC-13, TC-14, TC-15, TC-16, TC-17, TC-21, TC-27, TC-28**.
 
 ---
 
 ### Tuần 7: Kiểm thử toàn diện (Positive, Negative, Security) & Sửa lỗi sau kiểm thử
-- **Mục tiêu**: Hoàn thiện bộ kiểm thử tự động, thực thi đủ **24 Test Case** (CLO3), ghi nhận bug qua GitHub Issues, sửa triệt để và re-test đạt 100% Pass.
+- **Mục tiêu**: Hoàn thiện bộ kiểm thử tự động, thực thi đủ **28 Test Case** (CLO3), ghi nhận bug qua GitHub Issues, sửa triệt để và re-test đạt 100% Pass.
 - **Đầu việc, phân công & PR dự kiến**:
 
 | Đầu việc | Người/Model thực hiện | Review | Nhánh Git | PR dự kiến |
 |---|---|---|---|---|
 | 7.1. Viết Integration Tests bằng `WebApplicationFactory` cho phân quyền (`/Admin` trả 302/403), CSRF token, validation và CRUD | **AGY / Neon** | **AGY / Opus 5.5** | `test/integration-security-suite` | `PR #15`: `test(security): add integration tests for RBAC, CSRF, and CRUD flows` |
-| 7.2. Thực thi toàn bộ bảng test case `TC-01..TC-24`, tạo GitHub Issue cho từng lỗi phát hiện và lập báo cáo kết quả kiểm thử lần 1 | Sinh viên + **AGY / Opus 5.5** | **AGY / Opus 5.5** | `docs/test-execution-report` | `PR #16`: `docs(testing): record test execution results and defect log` |
+| 7.2. Thực thi toàn bộ bảng test case `TC-01..TC-28`, tạo GitHub Issue cho từng lỗi phát hiện và lập báo cáo kết quả kiểm thử lần 1 | Sinh viên + **AGY / Opus 5.5** | **AGY / Opus 5.5** | `docs/test-execution-report` | `PR #16`: `docs(testing): record test execution results and defect log` |
 | 7.3. Sửa lỗi phát hiện sau kiểm thử (logic/bảo mật do `AGY / Neon`; lỗi UI/CSS/validation message do `OpenCode 2 / DeepSeek`) và chạy kiểm thử hồi quy | **AGY / Neon** + **OpenCode 2 / DeepSeek** | **AGY / Opus 5.5** | `fix/post-testing-defects` | `PR #17`: `fix(all): resolve defects found during week 7 QA testing` |
 
 - **Deliverable kiểm chứng được**:
-  - `dotnet test` Pass 100%; 24/24 Test Case trong `docs/06-ke-hoach-kiem-thu.md` đạt `Pass` sau khi sửa lỗi; có minh chứng các lỗi đã phát hiện & khắc phục (CLO3).
+  - `dotnet test` Pass 100%; 28/28 Test Case trong `docs/06-ke-hoach-kiem-thu.md` đạt `Pass` sau khi sửa lỗi; có minh chứng các lỗi đã phát hiện & khắc phục (CLO3).
   - Báo cáo tuần 7.
 - **Test cần chạy**:
-  - Toàn bộ automated test suite (`dotnet test`) + toàn bộ 24 kịch bản thủ công **TC-01..TC-24** trên cả Desktop và Mobile viewport.
+  - Toàn bộ automated test suite (`dotnet test`) + toàn bộ 28 kịch bản thủ công **TC-01..TC-28** trên cả Desktop và Mobile viewport.
 
 ---
 
