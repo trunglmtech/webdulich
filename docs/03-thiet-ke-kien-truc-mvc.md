@@ -89,7 +89,7 @@ flowchart LR
 | `IPlaceService` / `PlaceService` | Truy vấn công khai `GetPagedAsync(keyword, categoryId, region, page, pageSize)` sắp xếp ưu tiên bài HOT (`BoostUntil > now`), tăng `ViewCount`, CRUD địa điểm cho Admin |
 | `ICategoryService` / `CategoryService` | Truy vấn danh mục, CRUD danh mục kèm kiểm tra ràng buộc trước khi xóa |
 | `ITouristPostService` / `TouristPostService` | `SubmitAsync` (validate, chống spam IP/ngày, tạo `Place` với `OwnerType = 'tourist'`, `ApprovalStatus = 'pending'`, `IsPublished = false`), `GetPendingAsync`, `ApproveAsync`, `RejectAsync` |
-| `IDonationService` / `DonationService` | `CreatePendingRequest` (validate 4 mức tiền, lưu `IMemoryCache` TTL 24h), `GetPending` cho Admin, `ConfirmAsync` (cộng `DonationTotal`, cập nhật `BoostUntil = max(now, BoostUntil) + N ngày`) |
+| `IDonationService` / `DonationService` | `CreatePendingRequest` (validate 4 mức tiền, lưu `IMemoryCache` TTL 24h), `GetPending` cho Admin, `ConfirmAsync` (xác nhận nguyên tử: xóa cache nguyên tử + `UPDATE` cộng `DonationTotal`/`BoostUntil`), `Dismiss` (hủy yêu cầu chờ mồ côi khỏi cache, không chạm CSDL) |
 
 ### 2.5. Thiết kế chi tiết các thành phần mở rộng (Review, Donate, 4 Khu vực)
 
@@ -105,17 +105,31 @@ flowchart LR
 
 - `RegionLabels.TryNormalize(string? rawRegion, out string? normalizedKey)`: nếu tham số query `region` không nằm trong 4 khóa hợp lệ → trả về `null` và **fallback hiển thị tất cả khu vực** (không ném lỗi).
 
-#### b) Mở rộng `PlaceService` (lọc khu vực & ưu tiên bài HOT)
+#### b) Mở rộng `PlaceService` (quy tắc truy vấn công khai, lọc khu vực & ưu tiên bài HOT)
 - Chữ ký truy vấn danh sách công khai:
   ```csharp
   Task<PagedResult<PlaceListItemViewModel>> GetPagedAsync(
       string? keyword, int? categoryId, string? region, int page, int pageSize);
   ```
-- **Điều kiện lọc công khai**: Luôn lọc `p.IsPublished == true` (nhờ quy ước bài khách chưa duyệt có `IsPublished = false`, mọi truy vấn công khai tự động ẩn bài `pending`/`rejected`). Nếu `region` hợp lệ, lọc thêm `p.Region == normalizedRegion`.
-- **Thứ tự sắp xếp ưu tiên** (cả trang chủ và trang danh sách):
-  1. Bài đang được đẩy (`p.BoostUntil != null && p.BoostUntil > nowUtc`) đứng trước, ưu tiên `p.BoostUntil` giảm dần.
-  2. Tiếp theo là địa điểm nổi bật (`p.IsFeatured` giảm dần).
-  3. Cuối cùng theo thời gian tạo mới nhất (`p.CreatedAt` giảm dần).
+- **Quy tắc truy vấn công khai bắt buộc (bảo toàn `INV-3`)**:
+  - **MỌI** truy vấn công khai (Trang chủ `/`, Danh sách/Tìm kiếm `/Places`, Chi tiết `/Places/Details/{id}`, Gợi ý liên quan) **PHẢI** lọc đồng thời:
+    ```sql
+    WHERE IsPublished = 1 AND ApprovalStatus = N'approved'
+    ```
+    (trong EF Core: `.Where(p => p.IsPublished && p.ApprovalStatus == "approved")`).
+  - Truy vấn duy nhất được phép nhìn thấy bản ghi `pending`/`rejected` là khu vực quản trị `/Admin/Places` và `/Admin/TouristPosts` (đã bảo vệ bởi `[Authorize(Roles = "Admin")]`), và phải hiển thị rõ bộ lọc trạng thái `ApprovalStatus`.
+  - **Quy tắc `/Admin/Places/Edit`**: Admin được phép sửa thông tin mọi bản ghi (kể cả bài đang `pending`), **nhưng** khi sửa bài `pending` hoặc `rejected` thì **không được phép tự động đặt `IsPublished = true`** (sẽ vi phạm `CK_Places_PublishedRequiresApproved`); muốn xuất bản bài khách bắt buộc phải đi qua action **Duyệt** (`ApproveAsync`).
+- **Thứ tự sắp xếp ưu tiên** (áp dụng thống nhất cho cả **Trang chủ** và **Trang danh sách**):
+  ```csharp
+  var now = DateTime.UtcNow;
+  var ordered = query
+      .Where(p => p.IsPublished && p.ApprovalStatus == "approved")
+      .OrderByDescending(p => p.BoostUntil != null && p.BoostUntil > now) // 1. đang HOT
+      .ThenByDescending(p => p.IsFeatured)                                // 2. nổi bật
+      .ThenByDescending(p => p.CreatedAt)                                 // 3. mới nhất
+      .ThenByDescending(p => p.Id);                                       // ổn định kết quả
+  ```
+  > **Lưu ý bẫy LINQ/EF Core với `NULL`**: `BoostUntil` là `NULL` hoặc đã hết hạn (`<= now`) **KHÔNG** được xếp như đang boost. Bắt buộc dùng biểu thức boolean `p.BoostUntil != null && p.BoostUntil > now` như trên; **KHÔNG** dùng `OrderByDescending(p => p.BoostUntil)` vì giá trị `NULL` hoặc mốc đã hết hạn có thể chèn sai vị trí tùy collation/cách sắp xếp `DESC`.
 - Khi `p.BoostUntil.HasValue && p.BoostUntil.Value > DateTime.UtcNow`, View hiển thị badge **HOT**; khi hết hạn boost, bài tự động mất badge và quay về thứ tự thường.
 
 #### c) `TouristPostService` (Khách gửi bài review & Admin duyệt)
@@ -123,34 +137,43 @@ flowchart LR
   1. Kiểm tra dữ liệu đầu vào (`Name`, `CategoryId`, `Region`, `Summary`, `Description`, `Address`, `Rating` 1–5, `AuthorName`, `AuthorEmail` tùy chọn).
   2. Kiểm tra bộ đếm chống spam theo IP/ngày trong `IMemoryCache` (key `tourist-post-daily:{ip}:{yyyyMMdd}`, tối đa 5 bài/IP/ngày theo NFR-10).
   3. Nếu có `ImageFile`, gọi `LocalFileUploadService` kiểm tra định dạng/magic bytes/≤ 5MB và lưu ảnh.
-  4. Sinh `Slug` duy nhất qua `VietnameseSlugService` và tạo bản ghi `Place` với: `OwnerType = "tourist"`, `ApprovalStatus = "pending"`, `IsPublished = false`, `IsFeatured = false`, `DonationTotal = 0`, `CreatedByUserId` gán về tài khoản Admin hệ thống mặc định (bảo toàn khóa ngoại `NOT NULL` trong mô hình 3 bảng).
+  4. Sinh `Slug` duy nhất qua `VietnameseSlugService` và tạo bản ghi `Place` tuân thủ `INV-4`: `OwnerType = "tourist"`, `ApprovalStatus = "pending"`, `IsPublished = false`, `IsFeatured = false`, `DonationTotal = 0`, `CreatedByUserId` gán về tài khoản Admin hệ thống mặc định (bảo toàn khóa ngoại `NOT NULL` trong mô hình 3 bảng).
 - **`ApproveAsync(int placeId, int adminUserId)`**: Kiểm tra bản ghi tồn tại và là bài khách (`OwnerType == "tourist"`), cập nhật `IsPublished = true`, `ApprovalStatus = "approved"`, `UpdatedAt = DateTime.UtcNow`, lưu CSDL và ghi log `Information`.
-- **`RejectAsync(int placeId, int adminUserId)`**: Đặt `IsPublished = false`, `ApprovalStatus = "rejected"`, `UpdatedAt = DateTime.UtcNow`, lưu CSDL và ghi log `Information`.
+- **`RejectAsync(int placeId, int adminUserId)`**: Đặt `IsPublished = false`, `ApprovalStatus = "rejected"` (tuân thủ `INV-5`), `UpdatedAt = DateTime.UtcNow`, lưu CSDL và ghi log `Information`.
 
-#### d) `DonationService` (Donate mô phỏng & đẩy bài lên đầu)
+#### d) `DonationService` (Donate mô phỏng, chống race condition & action `Dismiss`)
 - Bảng quy đổi cố định trong service (từ chối mọi mức tiền khác):
   - `30.000đ` → `7 ngày`
   - `50.000đ` → `15 ngày`
   - `100.000đ` → `30 ngày`
   - `200.000đ` → `60 ngày`
 - **`CreatePendingRequest(int placeId, decimal amount, string? donorName, string? note)`**:
-  - Kiểm tra `placeId` tồn tại và đang `IsPublished == true`; kiểm tra `amount` thuộc 4 mức cho phép.
-  - Tạo đối tượng `PendingDonationItem` kèm `RequestId` / mã tham chiếu chuyển khoản duy nhất (vd: `NT-DN-{8 ký tự}`), lưu vào `IMemoryCache` với **TTL 24 giờ** và đồng bộ danh sách khóa đang chờ.
+  - Kiểm tra `placeId` tồn tại và đang công khai (`IsPublished == true && ApprovalStatus == "approved"`); kiểm tra `amount` thuộc 4 mức cho phép.
+  - Tạo đối tượng `PendingDonationItem` kèm `RequestId` / mã tham chiếu chuyển khoản duy nhất (vd: `NT-DN-{8 ký tự}`), lưu vào `IMemoryCache` với **TTL 24 giờ** (quản lý danh sách khóa chờ an toàn luồng qua `ConcurrentDictionary`).
   - Trả về thông tin hướng dẫn chuyển khoản mô phỏng (tên tài khoản, nội dung chuyển khoản chứa mã tham chiếu, số tiền, số ngày đẩy dự kiến) — **không tích hợp cổng thanh toán thật**.
 - **`GetPending()`**: Trả danh sách các `PendingDonationItem` còn hạn trong `IMemoryCache` cho trang `/Admin/Donations`.
-- **`ConfirmAsync(string requestId, int adminUserId)`**:
-  - Tìm và lấy `PendingDonationItem` từ `IMemoryCache` (đảm bảo xử lý chống xác nhận trùng hai lần).
-  - Truy vấn bản ghi `Place` tương ứng, cộng `place.DonationTotal += item.Amount` và đặt:
-    ```csharp
-    var now = DateTime.UtcNow;
-    var baseTime = (place.BoostUntil.HasValue && place.BoostUntil.Value > now)
-        ? place.BoostUntil.Value
-        : now;
-    place.BoostUntil = baseTime.AddDays(item.BoostDays);
-    place.UpdatedAt = now;
+- **`ConfirmAsync(string requestId, int adminUserId)` (chống race condition / bấm đúp)**:
+  - **Bước 1 — Lấy & xóa yêu cầu khỏi cache nguyên tử**: Thực hiện thao tác `TryRemove(requestId, out var item)` nguyên tử (chỉ trả về `true` đúng **1 lần duy nhất**, kể cả khi 2 Admin xác nhận cùng lúc hoặc 1 Admin bấm đúp). Nếu `TryRemove` thất bại (request đã được xử lý hoặc hết hạn) → dừng ngay và **không cộng tiền**.
+  - **Bước 2 — Cập nhật CSDL nguyên tử trong 1 transaction**: Thực thi câu lệnh `UPDATE` nguyên tử (tránh lỗi read-modify-write mất cộng dồn):
+    ```sql
+    UPDATE dbo.Places
+    SET DonationTotal = DonationTotal + @amount,
+        BoostUntil = DATEADD(day, @days,
+            CASE WHEN BoostUntil IS NULL OR BoostUntil < SYSUTCDATETIME()
+                 THEN SYSUTCDATETIME()
+                 ELSE BoostUntil END),
+        UpdatedAt = SYSUTCDATETIME()
+    WHERE Id = @id;
     ```
-  - Lưu xuống SQL Server, xóa mục khỏi hàng đợi `IMemoryCache` và ghi log `Information`.
-- **Giới hạn đã biết**: Vì giữ đúng 3 bảng (không tạo bảng `Donations`), danh sách yêu cầu ủng hộ đang chờ xác nhận lưu trong `IMemoryCache` (TTL 24h) **sẽ bị mất khi ứng dụng khởi động lại (restart)** và hệ thống không lưu lịch sử từng giao dịch sau khi đã cộng dồn vào `Places.DonationTotal`.
+  - Ghi log `Information` gồm `RequestId`, `PlaceId`, `Amount`, `BoostDays`, `AdminId`.
+- **`Dismiss(string requestId, int adminUserId)` (`POST /Admin/Donations/Dismiss/{requestId}`)**:
+  - Cho phép Admin từ chối/xóa một yêu cầu ủng hộ chờ xác nhận bị mồ côi (ví dụ khách tạo yêu cầu nhưng không chuyển khoản hoặc nhập sai).
+  - Action này **chỉ xóa yêu cầu khỏi `IMemoryCache`** và ghi log `Information`, **tuyệt đối không chạm vào `Places.DonationTotal` hay `Places.BoostUntil`**.
+- **Giới hạn của `IMemoryCache` (đánh đổi để giữ đúng 3 bảng)**:
+  1. **Mất danh sách chờ khi restart app / recycle pool**.
+  2. **Không chạy được nhiều instance** (scale-out) vì cache nằm trong bộ nhớ cục bộ.
+  3. **Không có lịch sử giao dịch, không đối soát được** theo từng lần ủng hộ.
+  4. **Không có bảo mật nghiệp vụ tài chính** (không hỗ trợ hoàn tiền tự động).
 
 ---
 
