@@ -68,7 +68,11 @@ coverage/
 # Uploaded user media generated during local testing (keep folder placeholder if needed)
 **/wwwroot/uploads/*
 !**/wwwroot/uploads/.gitkeep
+!**/wwwroot/uploads/places/
+**/wwwroot/uploads/places/*
+!**/wwwroot/uploads/places/.gitkeep
 !**/wwwroot/uploads/seed/
+!**/wwwroot/uploads/seed/.gitkeep
 
 # Publishing & Artifacts
 [Pp]ublish/

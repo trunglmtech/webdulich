@@ -58,33 +58,44 @@
 
 ---
 
-## 4. Cách chạy nhanh (dự kiến sau khi khởi tạo mã nguồn ở Tuần 1)
+## 4. Cách chạy nhanh
 
-> **Lưu ý**: Hiện tại repository đang ở giai đoạn **khung kế hoạch & tài liệu phân tích – thiết kế**. Mã nguồn solution ASP.NET Core MVC sẽ được khởi tạo trong Tuần 1 theo [Kế hoạch 8 tuần](docs/05-ke-hoach-8-tuan.md).
+> **Trạng thái hiện tại**: Khung solution ASP.NET Core 8.0 MVC (`NhaTrangTravel.sln`, `src/NhaTrangTravel.Web`, `tests/NhaTrangTravel.Tests`) đã được khởi tạo. Tầng CSDL 3 bảng (`ApplicationDbContext`, EF Core Migrations, BCrypt) và dữ liệu mẫu (`DbSeeder`) sẽ được hoàn thiện tiếp ở PR #3 và PR #4 theo [Kế hoạch 8 tuần](docs/05-ke-hoach-8-tuan.md).
 
 ### Yêu cầu môi trường
-- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0)
-- SQL Server 2019/2022 Express hoặc SQL Server LocalDB
+- [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) (hoặc .NET SDK mới hơn có sẵn runtime `Microsoft.AspNetCore.App 8.0.x`)
+- **SQL Server Express** (khuyến nghị cài đặt SQL Server 2019/2022 Express với instance mặc định `.\SQLEXPRESS`, hoặc dùng SQL Server LocalDB `(localdb)\mssqllocaldb`)
+- Công cụ **EF Core CLI (`dotnet-ef`)** cài toàn cục để chạy Migrations từ PR #3:
+  ```bash
+  dotnet tool install --global dotnet-ef
+  ```
 - Visual Studio 2022 (workload *ASP.NET and web development*) hoặc VS Code + C# Dev Kit
 - Git
 
-### Các bước chạy cục bộ (sau Tuần 1)
+### Các bước chạy cục bộ
 ```bash
 # 1. Clone repository
 git clone https://github.com/trunglmtech/webdulich.git
 cd webdulich
 
-# 2. Cấu hình chuỗi kết nối SQL Server trong appsettings.Development.json hoặc User Secrets
-dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=(localdb)\\mssqllocaldb;Database=NhaTrangTravelDb;Trusted_Connection=True;TrustServerCertificate=True;" --project src/NhaTrangTravel.Web
+# 2. Cài đặt EF Core CLI toàn cục (nếu máy chưa có)
+dotnet tool install --global dotnet-ef
 
-# 3. Áp dụng Migration để tạo CSDL 3 bảng (Users, Categories, Places) và nạp dữ liệu mẫu
+# 3. Cấu hình chuỗi kết nối SQL Server
+# Mặc định appsettings.json trỏ tới instance SQL Server Express (.\SQLEXPRESS).
+# Nếu muốn ghi đè cục bộ, sao chép src/NhaTrangTravel.Web/appsettings.Development.example.json
+# thành appsettings.Development.json (file này đã được .gitignore bỏ qua) hoặc dùng User Secrets:
+dotnet user-secrets set "ConnectionStrings:DefaultConnection" "Server=.\SQLEXPRESS;Database=NhaTrangTravelDb;Trusted_Connection=True;TrustServerCertificate=True;MultipleActiveResultSets=true" --project src/NhaTrangTravel.Web
+
+# 4. Build và chạy bộ kiểm thử tự động
+dotnet build
+dotnet test
+
+# 5. Áp dụng Migration để tạo CSDL 3 bảng (Users, Categories, Places) và nạp dữ liệu mẫu (sau PR #3 & PR #4)
 dotnet ef database update --project src/NhaTrangTravel.Web
 
-# 4. Chạy ứng dụng
+# 6. Chạy ứng dụng
 dotnet run --project src/NhaTrangTravel.Web
-
-# 5. Chạy bộ kiểm thử tự động (sau khi có project tests)
-dotnet test
 ```
 
 ---
