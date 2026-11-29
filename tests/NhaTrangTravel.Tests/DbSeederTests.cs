@@ -1,0 +1,114 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging.Abstractions;
+using NhaTrangTravel.Web.Data;
+using NhaTrangTravel.Web.Services;
+
+namespace NhaTrangTravel.Tests;
+
+public class DbSeederTests
+{
+    private static ApplicationDbContext CreateContext()
+    {
+        var options = new DbContextOptionsBuilder<ApplicationDbContext>()
+            .UseInMemoryDatabase(databaseName: $"SeederCheck_{Guid.NewGuid():N}")
+            .Options;
+        return new ApplicationDbContext(options);
+    }
+
+    [Fact]
+    public async Task SeedAsync_FirstRun_CreatesThreeUsersFiveCategoriesAndFourteenPlaces()
+    {
+        await using var context = CreateContext();
+
+        await DbSeeder.SeedAsync(context, new FakePasswordHashService(), NullLogger.Instance);
+
+        Assert.Equal(DbSeeder.SampleUserCount, await context.Users.CountAsync());
+        Assert.Equal(DbSeeder.SampleCategoryCount, await context.Categories.CountAsync());
+        Assert.Equal(DbSeeder.SamplePlaceCount, await context.Places.CountAsync());
+    }
+
+    [Fact]
+    public async Task SeedAsync_SecondRun_DoesNotCreateDuplicates()
+    {
+        await using var context = CreateContext();
+        var hasher = new FakePasswordHashService();
+
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        Assert.Equal(DbSeeder.SampleUserCount, await context.Users.CountAsync());
+        Assert.Equal(DbSeeder.SampleCategoryCount, await context.Categories.CountAsync());
+        Assert.Equal(DbSeeder.SamplePlaceCount, await context.Places.CountAsync());
+    }
+
+    [Fact]
+    public async Task SeedAsync_UsesBcryptForAdminPassword()
+    {
+        await using var context = CreateContext();
+        var hasher = new BcryptPasswordHashService();
+
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        var admin = await context.Users.SingleAsync(u => u.Username == DbSeeder.AdminUsername);
+        Assert.StartsWith("$2", admin.PasswordHash);
+        Assert.NotEqual(DbSeeder.AdminPassword, admin.PasswordHash);
+        Assert.True(hasher.Verify(DbSeeder.AdminPassword, admin.PasswordHash));
+    }
+
+    [Fact]
+    public async Task SeedAsync_LockedUserIsInactive()
+    {
+        await using var context = CreateContext();
+
+        await DbSeeder.SeedAsync(context, new FakePasswordHashService(), NullLogger.Instance);
+
+        var locked = await context.Users.SingleAsync(u => u.Username == DbSeeder.LockedUsername);
+        Assert.False(locked.IsActive);
+    }
+
+    [Fact]
+    public async Task SeedAsync_PlaceSlugsAreUnique()
+    {
+        await using var context = CreateContext();
+
+        await DbSeeder.SeedAsync(context, new FakePasswordHashService(), NullLogger.Instance);
+
+        var slugs = await context.Places.Select(p => p.Slug).ToListAsync();
+        Assert.Equal(slugs.Count, slugs.Distinct(StringComparer.OrdinalIgnoreCase).Count());
+    }
+
+    [Fact]
+    public async Task SeedAsync_EveryPlaceReferencesExistingCategoryAndAdmin()
+    {
+        await using var context = CreateContext();
+
+        await DbSeeder.SeedAsync(context, new FakePasswordHashService(), NullLogger.Instance);
+
+        var places = await context.Places.ToListAsync();
+        Assert.NotEmpty(places);
+
+        var categoryIds = await context.Categories.Select(c => c.Id).ToListAsync();
+        var adminId = await context.Users
+            .Where(u => u.Username == DbSeeder.AdminUsername)
+            .Select(u => u.Id)
+            .SingleAsync();
+
+        Assert.All(places, place =>
+        {
+            Assert.Contains(place.CategoryId, categoryIds);
+            Assert.Equal(adminId, place.CreatedByUserId);
+            Assert.True(place.IsPublished);
+        });
+    }
+
+    /// <summary>
+    /// Fast non-BCrypt hasher for persistence/idempotency tests so they do not pay the
+    /// BCrypt work factor on every run. BCrypt itself is exercised by <see cref="SeedAsync_UsesBcryptForAdminPassword"/>.
+    /// </summary>
+    private sealed class FakePasswordHashService : IPasswordHashService
+    {
+        public string Hash(string password) => $"fake${password}";
+
+        public bool Verify(string password, string hash) => hash == $"fake${password}";
+    }
+}
