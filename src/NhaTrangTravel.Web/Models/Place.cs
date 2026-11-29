@@ -26,6 +26,22 @@ public class Place
 
     public int ViewCount { get; set; }
 
+    public string Region { get; set; } = RegionLabels.NhaTrangKey;
+
+    public string OwnerType { get; set; } = OwnerTypes.Admin;
+
+    public string ApprovalStatus { get; set; } = ApprovalStatuses.Approved;
+
+    public string? AuthorName { get; set; }
+
+    public string? AuthorEmail { get; set; }
+
+    public int? Rating { get; set; }
+
+    public decimal DonationTotal { get; set; }
+
+    public DateTime? BoostUntil { get; set; }
+
     public int CategoryId { get; set; }
 
     public int CreatedByUserId { get; set; }
