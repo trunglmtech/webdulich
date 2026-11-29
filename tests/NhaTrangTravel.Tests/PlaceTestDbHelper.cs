@@ -9,6 +9,12 @@ internal sealed class FixedTimeProvider(DateTimeOffset utcNow) : TimeProvider
     public override DateTimeOffset GetUtcNow() => utcNow;
 }
 
+/// <summary>
+/// Helper tạo <see cref="ApplicationDbContext"/> dùng EF Core InMemory cho unit test nhanh.
+/// LƯU Ý GIỚI HẠN: EF Core InMemory KHÔNG áp dụng CHECK constraint, DEFAULT constraint hay
+/// collation/filtered index của SQL Server; test xanh ở đây không chứng minh DB chấp nhận dữ liệu.
+/// Việc xác minh CHECK constraint và schema phải thực hiện trực tiếp trên SQL Server thật.
+/// </summary>
 internal static class PlaceTestDbHelper
 {
     public static ApplicationDbContext CreateContext()

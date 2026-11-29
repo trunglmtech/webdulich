@@ -121,10 +121,44 @@ public class DbSeederTests
         Assert.Equal(RegionLabels.BacNhaTrangKey, regionsBySlug["thap-ba-ponagar"]);
         Assert.Equal(RegionLabels.NamNhaTrangKey, regionsBySlug["bai-dai-cam-ranh"]);
         Assert.Equal(RegionLabels.NamNhaTrangKey, regionsBySlug["hon-mun"]);
+        Assert.Equal(RegionLabels.NamNhaTrangKey, regionsBySlug["vinwonders-nha-trang"]);
         Assert.Equal(RegionLabels.TayNhaTrangKey, regionsBySlug["thac-yang-bay"]);
 
-        var distinctRegions = regionsBySlug.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet();
-        Assert.Equal(4, distinctRegions.Count);
+        var counts = regionsBySlug.Values
+            .GroupBy(r => r)
+            .ToDictionary(g => g.Key, g => g.Count());
+        Assert.Equal(6, counts[RegionLabels.NhaTrangKey]);
+        Assert.Equal(5, counts[RegionLabels.NamNhaTrangKey]);
+        Assert.Equal(2, counts[RegionLabels.BacNhaTrangKey]);
+        Assert.Equal(1, counts[RegionLabels.TayNhaTrangKey]);
+    }
+
+    [Fact]
+    public async Task SeedAsync_SyncsDefaultRegionForLegacySamplePlaces()
+    {
+        await using var context = CreateContext();
+        var hasher = new FakePasswordHashService();
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        // Giả lập DB cũ trước migration: toàn bộ 14 địa điểm đều mang giá trị mặc định nha-trang.
+        var allPlaces = await context.Places.ToListAsync();
+        foreach (var place in allPlaces)
+        {
+            place.Region = RegionLabels.NhaTrangKey;
+        }
+        await context.SaveChangesAsync();
+
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        var counts = await context.Places
+            .GroupBy(p => p.Region)
+            .Select(g => new { g.Key, Count = g.Count() })
+            .ToDictionaryAsync(x => x.Key, x => x.Count);
+
+        Assert.Equal(6, counts[RegionLabels.NhaTrangKey]);
+        Assert.Equal(5, counts[RegionLabels.NamNhaTrangKey]);
+        Assert.Equal(2, counts[RegionLabels.BacNhaTrangKey]);
+        Assert.Equal(1, counts[RegionLabels.TayNhaTrangKey]);
     }
 
     [Fact]

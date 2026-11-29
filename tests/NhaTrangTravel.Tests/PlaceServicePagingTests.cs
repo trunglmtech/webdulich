@@ -76,13 +76,20 @@ public class PlaceServicePagingTests
         Assert.True(result.HasNext);
     }
 
-    [Fact]
-    public async Task GetPagedAsync_NonPositivePageAndPageSize_UsesSafeDefaults()
+    [Theory]
+    [InlineData(0, 0, 1, 1)]
+    [InlineData(-3, -5, 1, 1)]
+    [InlineData(1, 1000, 1, PlaceQuery.MaxPageSize)]
+    public async Task GetPagedAsync_BoundaryPageAndPageSize_ClampsSafely(
+        int inputPage,
+        int inputPageSize,
+        int expectedPage,
+        int expectedPageSize)
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         var (admin, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
 
-        for (var i = 1; i <= 12; i++)
+        for (var i = 1; i <= 5; i++)
         {
             db.Places.Add(PlaceTestDbHelper.CreatePlace(
                 beach.Id,
@@ -94,12 +101,42 @@ public class PlaceServicePagingTests
         await db.SaveChangesAsync();
         var service = new PlaceService(db);
 
-        var result = await service.GetPagedAsync(new PlaceQuery { Page = 0, PageSize = -5 }, CancellationToken.None);
+        var result = await service.GetPagedAsync(
+            new PlaceQuery { Page = inputPage, PageSize = inputPageSize },
+            CancellationToken.None);
 
-        Assert.Equal(1, result.Page);
-        Assert.Equal(PlaceQuery.DefaultPageSize, result.PageSize);
-        Assert.Equal(9, result.Items.Count);
-        Assert.Equal(12, result.TotalCount);
-        Assert.Equal(2, result.TotalPages);
+        Assert.Equal(expectedPage, result.Page);
+        Assert.Equal(expectedPageSize, result.PageSize);
+        Assert.Equal(Math.Min(expectedPageSize, 5), result.Items.Count);
+        Assert.Equal(5, result.TotalCount);
+    }
+
+    [Fact]
+    public async Task GetPagedAsync_MaxIntPage_DoesNotOverflowAndReturnsEmptyWithAccurateTotalCount()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (admin, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+
+        for (var i = 1; i <= 3; i++)
+        {
+            db.Places.Add(PlaceTestDbHelper.CreatePlace(
+                beach.Id,
+                admin.Id,
+                name: $"Điểm {i}",
+                slug: $"diem-{i}"));
+        }
+
+        await db.SaveChangesAsync();
+        var service = new PlaceService(db);
+
+        var result = await service.GetPagedAsync(
+            new PlaceQuery { Page = int.MaxValue, PageSize = PlaceQuery.MaxPageSize },
+            CancellationToken.None);
+
+        Assert.Empty(result.Items);
+        Assert.Equal(3, result.TotalCount);
+        Assert.Equal(1, result.TotalPages);
+        Assert.True(result.HasPrevious);
+        Assert.False(result.HasNext);
     }
 }
