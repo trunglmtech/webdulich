@@ -724,7 +724,8 @@ summary:focus-visible,
     box-shadow: none;
 }
 
-.form-control.input-validation-error {
+.form-control.input-validation-error,
+.form-select.input-validation-error {
     border-color: var(--color-destructive);
     background-color: var(--color-error-input-bg);
 }
@@ -1801,6 +1802,219 @@ summary:focus-visible,
 }
 
 /* ==========================================================================
+   Tourist Review Submission Form & Success Page (PR #12)
+   ========================================================================== */
+
+.place-badge-tourist {
+    background-color: var(--color-success-surface);
+    color: var(--color-success-text);
+    border: 1px solid var(--color-success-border);
+}
+
+.place-meta-author {
+    color: var(--color-foreground);
+}
+
+.review-form-card {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-6);
+    box-shadow: var(--shadow-sm);
+}
+
+.review-moderation-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-3);
+    padding: var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--color-aurora-sky);
+    border: 1px solid var(--color-border);
+    border-left: 4px solid var(--color-primary);
+    color: var(--color-foreground);
+}
+
+.review-notice-icon {
+    color: var(--color-link);
+    margin-top: 0.125rem;
+}
+
+.required-mark {
+    color: var(--color-destructive);
+    font-weight: 700;
+}
+
+.review-rating-fieldset {
+    border: 0;
+    padding: 0;
+    margin: 0;
+}
+
+.rating-radio-grid {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: var(--space-2);
+}
+
+.rating-radio-item {
+    position: relative;
+}
+
+.rating-radio-input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+}
+
+.rating-radio-card {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-1);
+    min-height: 5.5rem;
+    padding: var(--space-3) var(--space-2);
+    border: 1.5px solid var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-card);
+    color: var(--color-foreground);
+    text-align: center;
+    cursor: pointer;
+    transition: border-color var(--transition-fast),
+                background-color var(--transition-fast),
+                box-shadow var(--transition-fast);
+}
+
+.rating-radio-card:hover {
+    border-color: var(--color-primary);
+    background-color: var(--color-background);
+}
+
+.rating-radio-input:checked + .rating-radio-card {
+    background-color: var(--color-warning-surface);
+    border-color: var(--color-warning-text);
+    color: var(--color-warning-text);
+    box-shadow: var(--shadow-xs);
+}
+
+.rating-radio-input:focus-visible + .rating-radio-card {
+    outline: 3px solid var(--color-ring);
+    outline-offset: 2px;
+}
+
+.rating-radio-stars {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1px;
+}
+
+.rating-radio-title {
+    font-size: 0.875rem;
+    font-weight: 700;
+    line-height: 1.2;
+}
+
+.rating-radio-desc {
+    font-size: 0.75rem;
+    color: var(--color-muted-foreground);
+    line-height: 1.25;
+}
+
+.rating-radio-input:checked + .rating-radio-card .rating-radio-desc {
+    color: var(--color-warning-text);
+}
+
+.review-upload-box {
+    padding: var(--space-4);
+    border: 1.5px dashed var(--color-border);
+    border-radius: var(--radius-md);
+    background-color: var(--color-background);
+}
+
+.review-image-preview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.review-preview-img {
+    width: 100%;
+    max-height: 16rem;
+    object-fit: cover;
+    border-radius: var(--radius-md);
+    border: 1px solid var(--color-border);
+    background-color: var(--color-card);
+}
+
+.review-preview-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-2);
+}
+
+.review-guide-list {
+    list-style: none;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+    font-size: 0.9375rem;
+    color: var(--color-foreground);
+}
+
+.review-guide-list li {
+    display: flex;
+    align-items: flex-start;
+    gap: var(--space-2);
+}
+
+.review-guide-icon {
+    color: var(--color-success-text);
+    margin-top: 0.2rem;
+}
+
+.review-success-card {
+    background-color: var(--color-card);
+    border: 1px solid var(--color-border);
+    border-radius: var(--radius-xl);
+    padding: var(--space-10) var(--space-6);
+    text-align: center;
+    max-width: 42rem;
+    margin: var(--space-4) auto;
+    box-shadow: var(--shadow-md);
+}
+
+.review-success-icon {
+    width: 4.25rem;
+    height: 4.25rem;
+    margin: 0 auto var(--space-4);
+    border-radius: var(--radius-pill);
+    background-color: var(--color-success-surface);
+    border: 1px solid var(--color-success-border);
+    color: var(--color-success-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.review-success-title-pill {
+    display: inline-block;
+    padding: var(--space-2) var(--space-4);
+    border-radius: var(--radius-md);
+    background-color: var(--color-muted);
+    border: 1px solid var(--color-border);
+    color: var(--color-foreground);
+    font-size: 0.9375rem;
+    overflow-wrap: anywhere;
+}
+
+/* ==========================================================================
    Responsive Breakpoints (375px / 768px / 1024px / 1440px)
    ========================================================================== */
 
@@ -1841,6 +2055,12 @@ summary:focus-visible,
     }
 }
 
+@media (max-width: 767.98px) {
+    .rating-radio-grid {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
 @media (max-width: 575.98px) {
     .status-page-card {
         padding: var(--space-6) var(--space-4);
@@ -1857,8 +2077,14 @@ summary:focus-visible,
     .places-filter-panel,
     .place-detail-card,
     .place-info-card,
+    .review-form-card,
+    .review-success-card,
     .community-placeholder-band {
         padding: var(--space-4);
+    }
+
+    .rating-radio-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 
     .place-card-body {

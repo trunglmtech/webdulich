@@ -231,10 +231,140 @@
         chapters.forEach((chapter) => observer.observe(chapter));
     };
 
+    /**
+     * 6. Focusable error summary after failed server-side validation.
+     */
+    const initErrorSummaryFocus = () => {
+        const errorSummary = document.querySelector("[data-focus-on-error]");
+        if (errorSummary && typeof errorSummary.focus === "function") {
+            errorSummary.focus();
+        }
+    };
+
+    /**
+     * 7. Live character counter for review textarea.
+     */
+    const initCharCounters = () => {
+        document.querySelectorAll("[data-char-count-input]").forEach((input) => {
+            const key = input.getAttribute("data-char-count-input");
+            const counter = key ? document.querySelector(`[data-char-count-for="${key}"]`) : null;
+            if (!counter) {
+                return;
+            }
+
+            const maxLength = Number(input.getAttribute("maxlength")) || 2000;
+            const update = () => {
+                counter.textContent = `${(input.value || "").length} / ${maxLength} ký tự`;
+            };
+
+            input.addEventListener("input", update);
+            update();
+        });
+    };
+
+    /**
+     * 8. Client-side preview for review image upload (UX feedback only; server enforces 4-layer check).
+     */
+    const initReviewImagePreview = () => {
+        const input = document.querySelector("[data-image-preview-input]");
+        const container = document.querySelector("[data-image-preview]");
+        if (!input || !container) {
+            return;
+        }
+
+        const previewImg = container.querySelector("[data-image-preview-img]");
+        const previewName = container.querySelector("[data-image-preview-name]");
+        const clearBtn = container.querySelector("[data-image-preview-clear]");
+        const errorEl = document.querySelector("[data-image-preview-error]");
+
+        const maxBytes = 5 * 1024 * 1024;
+        const allowedMimeTypes = new Set(["image/jpeg", "image/png", "image/webp"]);
+        let activeObjectUrl = null;
+
+        const revokePreviewUrl = () => {
+            if (activeObjectUrl) {
+                URL.revokeObjectURL(activeObjectUrl);
+                activeObjectUrl = null;
+            }
+        };
+
+        const resetPreview = () => {
+            revokePreviewUrl();
+            if (previewImg) {
+                previewImg.removeAttribute("src");
+            }
+            if (previewName) {
+                previewName.textContent = "";
+            }
+            container.classList.add("d-none");
+        };
+
+        const showError = (message) => {
+            if (!errorEl) {
+                return;
+            }
+            if (message) {
+                errorEl.textContent = message;
+                errorEl.classList.remove("d-none");
+            } else {
+                errorEl.textContent = "";
+                errorEl.classList.add("d-none");
+            }
+        };
+
+        input.addEventListener("change", () => {
+            showError("");
+            const file = input.files && input.files[0];
+            if (!file) {
+                resetPreview();
+                return;
+            }
+
+            if (file.size > maxBytes) {
+                resetPreview();
+                input.value = "";
+                showError("Dung lượng ảnh vượt quá 5 MB. Vui lòng chọn tệp nhỏ hơn.");
+                return;
+            }
+
+            if (file.type && !allowedMimeTypes.has(file.type.toLowerCase())) {
+                resetPreview();
+                input.value = "";
+                showError("Chỉ hỗ trợ ảnh định dạng JPG, JPEG, PNG hoặc WebP.");
+                return;
+            }
+
+            revokePreviewUrl();
+            activeObjectUrl = URL.createObjectURL(file);
+            if (previewImg) {
+                previewImg.src = activeObjectUrl;
+            }
+            if (previewName) {
+                const sizeKb = Math.max(1, Math.round(file.size / 1024));
+                previewName.textContent = `${file.name} (${sizeKb} KB)`;
+            }
+            container.classList.remove("d-none");
+        });
+
+        if (clearBtn) {
+            clearBtn.addEventListener("click", () => {
+                input.value = "";
+                showError("");
+                resetPreview();
+                input.focus();
+            });
+        }
+
+        window.addEventListener("pagehide", revokePreviewUrl);
+    };
+
     document.addEventListener("DOMContentLoaded", () => {
         initPasswordToggles();
         initFormSubmitLoading();
         initPasswordStrengthMeter();
         initStorytelling();
+        initErrorSummaryFocus();
+        initCharCounters();
+        initReviewImagePreview();
     });
 })();

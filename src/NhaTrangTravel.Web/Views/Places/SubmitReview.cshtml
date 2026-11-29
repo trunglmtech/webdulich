@@ -1,0 +1,326 @@
+@model SubmitReviewViewModel
+@{
+    ViewData["Title"] = "Gửi bài đánh giá địa điểm";
+
+    var modelErrors = ViewData.ModelState
+        .SelectMany(kvp => kvp.Value?.Errors.Select(e => (Key: kvp.Key, Message: e.ErrorMessage)) ?? Enumerable.Empty<(string Key, string Message)>())
+        .Where(e => !string.IsNullOrWhiteSpace(e.Message))
+        .ToList();
+
+    var ratingOptions = new (int Value, string Label, string ShortDesc)[]
+    {
+        (1, "1 sao", "Chưa hài lòng"),
+        (2, "2 sao", "Tạm ổn"),
+        (3, "3 sao", "Khá tốt"),
+        (4, "4 sao", "Rất tốt"),
+        (5, "5 sao", "Tuyệt vời")
+    };
+
+    var initialContentLength = Model.Content?.Length ?? 0;
+}
+
+<nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Gửi bài đánh giá</li>
+    </ol>
+</nav>
+
+<section class="review-submit-shell">
+    <div class="row g-4 align-items-start">
+        <div class="col-lg-8">
+            <div class="review-form-card">
+                <header class="mb-4">
+                    <span class="story-chapter-tag">Chia sẻ trải nghiệm Nha Trang</span>
+                    <h1 class="h2 fw-bold mb-2">Gửi bài đánh giá địa điểm</h1>
+                    <p class="text-muted-token mb-0">
+                        Chia sẻ cảm nhận thực tế của bạn về bãi biển, danh thắng, di tích hay ẩm thực tại Nha Trang để giúp cộng đồng du lịch lựa chọn điểm đến phù hợp.
+                    </p>
+                </header>
+
+                <div class="review-moderation-notice mb-4" role="note" aria-label="Thông báo kiểm duyệt bài viết">
+                    <svg class="ui-icon review-notice-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        <path d="M12 8v4" />
+                        <path d="M12 16h.01" />
+                    </svg>
+                    <div>
+                        <strong class="d-block">Bài sẽ được duyệt trước khi hiển thị</strong>
+                        <span class="small text-muted-token">
+                            Mọi bài đánh giá từ du khách đều được quản trị viên kiểm duyệt nội dung trước khi xuất bản công khai trên website. Không yêu cầu đăng nhập.
+                        </span>
+                    </div>
+                </div>
+
+                @if (modelErrors.Count > 0)
+                {
+                    <div class="alert-ocean-error mb-4"
+                         role="alert"
+                         tabindex="-1"
+                         data-focus-on-error
+                         aria-labelledby="review-error-summary-title">
+                        <div class="d-flex align-items-center gap-2 fw-bold">
+                            <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <circle cx="12" cy="12" r="10" />
+                                <line x1="12" y1="8" x2="12" y2="12" />
+                                <line x1="12" y1="16" x2="12.01" y2="16" />
+                            </svg>
+                            <h2 id="review-error-summary-title" class="h6 fw-bold mb-0">Vui lòng kiểm tra lại thông tin bài đánh giá</h2>
+                        </div>
+                        <ul>
+                            @foreach (var err in modelErrors)
+                            {
+                                var targetId = string.Equals(err.Key, nameof(Model.Rating), StringComparison.Ordinal)
+                                    ? "Rating-5"
+                                    : err.Key;
+
+                                if (!string.IsNullOrEmpty(targetId))
+                                {
+                                    <li><a href="#@targetId" class="text-reset text-decoration-underline">@err.Message</a></li>
+                                }
+                                else
+                                {
+                                    <li>@err.Message</li>
+                                }
+                            }
+                        </ul>
+                    </div>
+                }
+
+                <form asp-area=""
+                      asp-controller="Places"
+                      asp-action="SubmitReview"
+                      method="post"
+                      enctype="multipart/form-data"
+                      data-loading-form
+                      novalidate>
+                    <div class="mb-3">
+                        <label asp-for="Title" class="form-label">
+                            Tiêu đề bài đánh giá <span class="required-mark" aria-hidden="true">*</span>
+                        </label>
+                        <input asp-for="Title"
+                               class="form-control"
+                               maxlength="150"
+                               placeholder="Ví dụ: Trải nghiệm lặn ngắm san hô tuyệt đẹp tại Hòn Mun"
+                               aria-describedby="review-title-hint review-title-error" />
+                        <div id="review-title-hint" class="form-text-muted">
+                            Từ 10 đến 150 ký tự — nêu rõ tên địa điểm và ấn tượng nổi bật của bạn.
+                        </div>
+                        <span asp-validation-for="Title" id="review-title-error" role="alert"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="CategoryId" class="form-label">
+                                Danh mục địa điểm <span class="required-mark" aria-hidden="true">*</span>
+                            </label>
+                            <select asp-for="CategoryId"
+                                    class="form-select"
+                                    aria-describedby="review-category-error">
+                                <option value="">-- Chọn danh mục --</option>
+                                @foreach (var category in Model.Categories)
+                                {
+                                    <option value="@category.Id">@category.Name</option>
+                                }
+                            </select>
+                            <span asp-validation-for="CategoryId" id="review-category-error" role="alert"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="Region" class="form-label">
+                                Khu vực <span class="required-mark" aria-hidden="true">*</span>
+                            </label>
+                            <select asp-for="Region"
+                                    class="form-select"
+                                    aria-describedby="review-region-error">
+                                <option value="">-- Chọn khu vực --</option>
+                                @foreach (var region in Model.Regions)
+                                {
+                                    <option value="@region.Key">@region.Label</option>
+                                }
+                            </select>
+                            <span asp-validation-for="Region" id="review-region-error" role="alert"></span>
+                        </div>
+                    </div>
+
+                    <fieldset class="mb-4 review-rating-fieldset" aria-describedby="review-rating-error">
+                        <legend class="form-label mb-2">
+                            Điểm đánh giá <span class="required-mark" aria-hidden="true">*</span>
+                        </legend>
+                        <div class="rating-radio-grid">
+                            @foreach (var option in ratingOptions)
+                            {
+                                var radioId = $"Rating-{option.Value}";
+                                var isChecked = Model.Rating == option.Value;
+                                <div class="rating-radio-item">
+                                    <input class="rating-radio-input"
+                                           type="radio"
+                                           id="@radioId"
+                                           name="Rating"
+                                           value="@option.Value"
+                                           checked="@(isChecked ? "checked" : null)" />
+                                    <label class="rating-radio-card" for="@radioId">
+                                        <span class="rating-radio-stars" aria-hidden="true">
+                                            @for (var s = 1; s <= option.Value; s++)
+                                            {
+                                                <svg class="ui-icon ui-icon-sm star-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                                </svg>
+                                            }
+                                        </span>
+                                        <span class="rating-radio-title">@option.Label</span>
+                                        <span class="rating-radio-desc">@option.ShortDesc</span>
+                                    </label>
+                                </div>
+                            }
+                        </div>
+                        <span asp-validation-for="Rating" id="review-rating-error" role="alert"></span>
+                    </fieldset>
+
+                    <div class="mb-3">
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                            <label asp-for="Content" class="form-label mb-0">
+                                Nội dung đánh giá <span class="required-mark" aria-hidden="true">*</span>
+                            </label>
+                            <span class="small text-muted-token" data-char-count-for="Content" aria-live="polite">
+                                @initialContentLength / 2000 ký tự
+                            </span>
+                        </div>
+                        <textarea asp-for="Content"
+                                  class="form-control"
+                                  rows="6"
+                                  maxlength="2000"
+                                  data-char-count-input="Content"
+                                  placeholder="Mô tả chi tiết trải nghiệm của bạn: cảnh quan, dịch vụ, thời điểm nên đi, chi phí tham khảo hoặc lưu ý cho du khách khác..."
+                                  aria-describedby="review-content-hint review-content-error"></textarea>
+                        <div id="review-content-hint" class="form-text-muted">
+                            Tối thiểu 50 ký tự và tối đa 2000 ký tự.
+                        </div>
+                        <span asp-validation-for="Content" id="review-content-error" role="alert"></span>
+                    </div>
+
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label asp-for="AuthorName" class="form-label">
+                                Tên của bạn <span class="required-mark" aria-hidden="true">*</span>
+                            </label>
+                            <input asp-for="AuthorName"
+                                   class="form-control"
+                                   maxlength="100"
+                                   autocomplete="name"
+                                   placeholder="Ví dụ: Nguyễn Văn An"
+                                   aria-describedby="review-author-hint review-author-error" />
+                            <div id="review-author-hint" class="form-text-muted">
+                                Từ 3 đến 100 ký tự — sẽ hiển thị cùng bài đánh giá sau khi được duyệt.
+                            </div>
+                            <span asp-validation-for="AuthorName" id="review-author-error" role="alert"></span>
+                        </div>
+
+                        <div class="col-md-6">
+                            <label asp-for="AuthorEmail" class="form-label">Email (tùy chọn)</label>
+                            <input asp-for="AuthorEmail"
+                                   type="email"
+                                   class="form-control"
+                                   maxlength="100"
+                                   autocomplete="email"
+                                   placeholder="ban@example.com"
+                                   aria-describedby="review-email-hint review-email-error" />
+                            <div id="review-email-hint" class="form-text-muted">
+                                Không bắt buộc — không hiển thị công khai trên trang chi tiết.
+                            </div>
+                            <span asp-validation-for="AuthorEmail" id="review-email-error" role="alert"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label asp-for="ImageFile" class="form-label">Ảnh minh họa (tùy chọn)</label>
+                        <div class="review-upload-box">
+                            <input asp-for="ImageFile"
+                                   type="file"
+                                   class="form-control"
+                                   accept=".jpg,.jpeg,.png,.webp,image/jpeg,image/png,image/webp"
+                                   data-image-preview-input
+                                   aria-describedby="review-image-hint review-image-error" />
+                            <div id="review-image-hint" class="form-text-muted mt-2">
+                                Chấp nhận tệp JPG, JPEG, PNG hoặc WebP với dung lượng tối đa 5 MB.
+                            </div>
+
+                            <div class="review-image-preview d-none mt-3" data-image-preview aria-live="polite">
+                                <img src="" alt="Xem trước ảnh địa điểm bạn vừa chọn" class="review-preview-img" data-image-preview-img />
+                                <div class="review-preview-meta">
+                                    <span class="small fw-semibold text-foreground-token" data-image-preview-name></span>
+                                    <button type="button" class="btn btn-outline-ocean btn-sm" data-image-preview-clear>
+                                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <line x1="18" y1="6" x2="6" y2="18" />
+                                            <line x1="6" y1="6" x2="18" y2="18" />
+                                        </svg>
+                                        <span>Xóa ảnh đã chọn</span>
+                                    </button>
+                                </div>
+                            </div>
+                            <p class="field-validation-error d-none mt-2 mb-0" data-image-preview-error role="alert"></p>
+                        </div>
+                        <span asp-validation-for="ImageFile" id="review-image-error" role="alert"></span>
+                    </div>
+
+                    <div class="d-flex flex-wrap align-items-center gap-3 pt-2">
+                        <button type="submit" class="btn btn-accent" data-loading-submit>
+                            <span data-submit-idle class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <line x1="22" y1="2" x2="11" y2="13" />
+                                    <polygon points="22 2 15 22 11 13 2 9 22 2" />
+                                </svg>
+                                <span>Gửi bài đánh giá</span>
+                            </span>
+                            <span data-submit-busy class="d-none d-inline-flex align-items-center gap-2">
+                                <span class="btn-spinner" aria-hidden="true"></span>
+                                <span>Đang gửi bài...</span>
+                            </span>
+                        </button>
+
+                        <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean">
+                            <span>Quay lại danh sách</span>
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+
+        <aside class="col-lg-4" aria-label="Hướng dẫn viết bài đánh giá">
+            <div class="place-info-card mb-4">
+                <h2 class="h5 fw-bold mb-3">Mẹo viết bài hữu ích</h2>
+                <ul class="review-guide-list mb-0">
+                    <li>
+                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>Ghi rõ địa điểm, thời điểm tham quan và ấn tượng thực tế của bạn.</span>
+                    </li>
+                    <li>
+                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>Chọn đúng khu vực (Nha Trang, Bắc/Nam/Tây Nha Trang) để du khách dễ tìm kiếm.</span>
+                    </li>
+                    <li>
+                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>Đính kèm 1 bức ảnh rõ nét (tối đa 5 MB) giúp bài viết trực quan và sinh động hơn.</span>
+                    </li>
+                    <li>
+                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>Giữ nội dung văn minh, trung thực; mỗi địa chỉ IP gửi tối đa 3 bài trong 10 phút.</span>
+                    </li>
+                </ul>
+            </div>
+        </aside>
+    </div>
+</section>
