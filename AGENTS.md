@@ -78,6 +78,7 @@ Skill được **cài global trên máy dev**, không nằm trong repo (repo là
 ## 3. Quy tắc chung
 
 - Commit message theo **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, ...).
+- Commit message: giữ type/scope tiếng Anh, phần mô tả viết tiếng Việt có dấu.
 - **Không sửa** `.agents/hooks.json` và `.agents/.gitignore` (do Orchestrator quản lý).
 - **Không commit** `bin/`, `obj/`, `.vs/`, secrets cục bộ (`appsettings.Development.json`, `.env`), và không commit thư mục skill đã cài global (`.agents/skills/`, `.opencode/` đã nằm trong `.gitignore`).
 - Mọi PR phải được review trước khi merge vào `main`; giữ thay đổi đúng phạm vi đầu việc.
