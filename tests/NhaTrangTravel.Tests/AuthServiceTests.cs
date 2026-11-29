@@ -256,6 +256,47 @@ public class AuthServiceTests
         Assert.Equal(nameof(RegisterViewModel.Email), ex.FieldName);
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("12345")]
+    public async Task RegisterAsync_PasswordShorterThanSixCharacters_ThrowsArgumentException(string shortPassword)
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateService(db, cache);
+
+        var model = new RegisterViewModel
+        {
+            Username = "shortpass_user",
+            Email = "shortpass@nhatrang.local",
+            FullName = "Short Pass",
+            Password = shortPassword,
+            ConfirmPassword = shortPassword
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RegisterAsync(model));
+    }
+
+    [Fact]
+    public async Task RegisterAsync_PasswordLongerThanSixtyFourCharacters_ThrowsArgumentException()
+    {
+        await using var db = CreateDb();
+        using var cache = new MemoryCache(new MemoryCacheOptions());
+        var service = CreateService(db, cache);
+
+        var longPassword = new string('a', 65);
+        var model = new RegisterViewModel
+        {
+            Username = "longpass_user",
+            Email = "longpass@nhatrang.local",
+            FullName = "Long Pass",
+            Password = longPassword,
+            ConfirmPassword = longPassword
+        };
+
+        await Assert.ThrowsAsync<ArgumentException>(() => service.RegisterAsync(model));
+    }
+
     [Fact]
     public void RegisterViewModel_PasswordExceeding72Utf8Bytes_FailsValidation()
     {

@@ -380,6 +380,61 @@ public class AuthIntegrationTests
     }
 
     [Fact]
+    public async Task OnValidatePrincipal_WhenInactiveUserReactivated_DoesNotCacheFalseAndAllowsImmediateAccess()
+    {
+        using var factory = new AuthTestFactory();
+        await factory.SeedAccountsAsync();
+        using var client = CreateNoRedirectClient(factory);
+
+        var loginResponse = await PostLoginAsync(client, DbSeeder.AdminUsername, DbSeeder.AdminPassword);
+        Assert.Equal(HttpStatusCode.Redirect, loginResponse.StatusCode);
+        Assert.True(loginResponse.Headers.TryGetValues("Set-Cookie", out var setCookies));
+        var authCookieHeader = Assert.Single(setCookies!, c => c.StartsWith("NhaTrangTravel.Auth=", StringComparison.Ordinal))
+            .Split(';', 2)[0];
+
+        int adminId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var admin = await db.Users.SingleAsync(u => u.Username == DbSeeder.AdminUsername);
+            adminId = admin.Id;
+            admin.IsActive = false;
+            await db.SaveChangesAsync();
+
+            var cache = scope.ServiceProvider.GetRequiredService<IMemoryCache>();
+            cache.Remove(AuthCookieEvents.BuildActiveCacheKey(adminId));
+        }
+
+        // Inactive request is rejected and must NOT cache false.
+        var rejectedResponse = await client.GetAsync("/Admin/Dashboard");
+        Assert.Equal(HttpStatusCode.Redirect, rejectedResponse.StatusCode);
+        Assert.StartsWith("/Account/Login", rejectedResponse.Headers.Location!.PathAndQuery, StringComparison.OrdinalIgnoreCase);
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var cache = scope.ServiceProvider.GetRequiredService<IMemoryCache>();
+            Assert.False(cache.TryGetValue(AuthCookieEvents.BuildActiveCacheKey(adminId), out _));
+
+            // Reactivate user in DB without touching cache.
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var admin = await db.Users.SingleAsync(u => u.Id == adminId);
+            admin.IsActive = true;
+            await db.SaveChangesAsync();
+        }
+
+        // Next request with the valid cookie succeeds immediately (no 60s stale false cache).
+        using var reactivatedRequest = new HttpRequestMessage(HttpMethod.Get, "/Admin/Dashboard");
+        reactivatedRequest.Headers.Add("Cookie", authCookieHeader);
+        using var rawClient = factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            HandleCookies = false
+        });
+        var reactivatedResponse = await rawClient.SendAsync(reactivatedRequest);
+        Assert.Equal(HttpStatusCode.OK, reactivatedResponse.StatusCode);
+    }
+
+    [Fact]
     public async Task PostLogin_FiveFailedAttempts_LocksOutSixthCorrectAttempt()
     {
         using var factory = new AuthTestFactory();
