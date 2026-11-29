@@ -1,0 +1,62 @@
+@{
+    ViewData["Title"] = "Đã tiếp nhận bài đánh giá";
+    var submittedTitle = ViewData["SubmittedReviewTitle"] as string;
+}
+
+<nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Hoàn tất gửi bài</li>
+    </ol>
+</nav>
+
+<section class="review-success-card" role="status" aria-live="polite" aria-labelledby="review-success-heading">
+    <div class="review-success-icon" aria-hidden="true">
+        <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+    </div>
+
+    <span class="story-chapter-tag">Cảm ơn sự đóng góp của bạn</span>
+    <h1 id="review-success-heading" class="h2 fw-bold mb-3">Đã tiếp nhận bài đánh giá</h1>
+
+    @if (!string.IsNullOrWhiteSpace(submittedTitle))
+    {
+        <p class="review-success-title-pill mb-3">
+            Bài viết: <strong>@submittedTitle</strong>
+        </p>
+    }
+
+    <p class="text-muted-token mb-4">
+        Cảm ơn bạn đã chia sẻ trải nghiệm du lịch Nha Trang. Bài đánh giá của bạn hiện đang ở trạng thái
+        <strong class="text-foreground-token">chờ quản trị viên kiểm duyệt</strong> và sẽ tự động hiển thị công khai sau khi được phê duyệt.
+    </p>
+
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+        <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-accent">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+            </svg>
+            <span>Khám phá danh sách địa điểm</span>
+        </a>
+
+        <a asp-area="" asp-controller="Places" asp-action="SubmitReview" class="btn btn-outline-ocean">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 20h9" />
+                <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+            </svg>
+            <span>Gửi thêm bài đánh giá</span>
+        </a>
+
+        <a asp-area="" asp-controller="Home" asp-action="Index" class="btn btn-ghost-ocean">
+            <span>Về trang chủ</span>
+        </a>
+    </div>
+</section>

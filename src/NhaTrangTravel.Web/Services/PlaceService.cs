@@ -152,11 +152,19 @@ public sealed class PlaceService : IPlaceService
         return true;
     }
 
-    public async Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(CancellationToken ct = default)
+    public Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(CancellationToken ct = default) =>
+        GetCategoryOptionsAsync(includeEmpty: false, ct);
+
+    public async Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(bool includeEmpty, CancellationToken ct = default)
     {
-        return await _db.Categories
-            .AsNoTracking()
-            .Where(c => c.Places.Any(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved))
+        IQueryable<Category> query = _db.Categories.AsNoTracking();
+
+        if (!includeEmpty)
+        {
+            query = query.Where(c => c.Places.Any(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved));
+        }
+
+        return await query
             .OrderBy(c => c.DisplayOrder)
             .ThenBy(c => c.Name)
             .Select(c => new CategoryOption(c.Id, c.Name, c.Slug))

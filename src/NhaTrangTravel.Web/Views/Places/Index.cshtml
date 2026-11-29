@@ -12,7 +12,7 @@
     </ol>
 </nav>
 
-<header class="places-page-header mb-4">
+<header class="places-page-header d-flex flex-wrap align-items-end justify-content-between gap-3 mb-4">
     <div>
         <span class="story-chapter-tag">Danh bạ du lịch công khai</span>
         <h1 class="h2 fw-bold mb-2">Địa điểm du lịch Nha Trang</h1>
@@ -25,6 +25,17 @@
             }
         </p>
     </div>
+
+    <a asp-area=""
+       asp-controller="Places"
+       asp-action="SubmitReview"
+       class="btn btn-accent">
+        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 20h9" />
+            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+        </svg>
+        <span>Gửi bài giới thiệu</span>
+    </a>
 </header>
 
 <!-- Filter Panel: Search + Category + 4 Region Chips -->
