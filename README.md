@@ -159,3 +159,31 @@ Dự án được thực hiện bởi **1 sinh viên** với sự hỗ trợ c�
 | Coding chuyên sâu (kiến trúc MVC, tầng dữ liệu, Auth/phân quyền, bảo mật, Migrations, logic phức tạp) | **AGY – Neon** |
 
 Chi tiết quy trình phối hợp và tiêu chí merge xem tại [docs/07-quy-trinh-lam-viec-va-review.md](docs/07-quy-trinh-lam-viec-va-review.md).
+
+---
+
+## 8. Skill thiết kế giao diện
+
+Repo đã tích hợp sẵn skill **`ui-ux-pro-max`** (kèm bộ skill thiết kế `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`):
+
+- `.agents/skills/` — cho **AGY / Antigravity**
+- `.opencode/skills/` — cho **OpenCode** (nội dung như nhau, dùng bản nào cũng được)
+
+> **Mọi thay đổi giao diện (View Razor, CSS, layout, trang mới, sửa UI, responsive) đều PHẢI dùng skill này** trước khi bắt đầu. Quy tắc chi tiết nằm trong [AGENTS.md](AGENTS.md).
+
+Lấy DESIGN SYSTEM cho một trang (chạy tại thư mục gốc repo):
+
+```bash
+python .agents/skills/ui-ux-pro-max/scripts/search.py "trang danh sách địa điểm du lịch" --design-system -p "NhaTrangTravel"
+```
+
+Tra cứu thêm theo lĩnh vực hoặc stack:
+
+```bash
+python .agents/skills/ui-ux-pro-max/scripts/search.py "hero section" --domain ux
+python .agents/skills/ui-ux-pro-max/scripts/search.py "category card" --domain style
+python .agents/skills/ui-ux-pro-max/scripts/search.py "heading" --domain typography
+python .agents/skills/ui-ux-pro-max/scripts/search.py "navbar" --stack html-tailwind
+```
+
+**Yêu cầu môi trường**: cần **Python 3** (đã cài trên máy dev). Nếu lệnh `python` không chạy (ví dụ Windows chỉ trỏ tới alias Microsoft Store), dùng `py -3` hoặc đường dẫn đầy đủ tới `python.exe` (vd. `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`).
