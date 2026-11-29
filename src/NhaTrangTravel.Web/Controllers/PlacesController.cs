@@ -143,7 +143,7 @@ public class PlacesController : Controller
 
     private async Task PopulateReviewOptionsAsync(SubmitReviewViewModel model, CancellationToken ct)
     {
-        model.Categories = await _placeService.GetCategoryOptionsAsync(ct);
+        model.Categories = await _placeService.GetCategoryOptionsAsync(includeEmpty: true, ct);
         model.Regions = PlaceViewModelFactory.ToRegionOptions();
     }
 }

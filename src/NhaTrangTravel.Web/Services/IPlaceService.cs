@@ -45,6 +45,12 @@ public interface IPlaceService
     Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(CancellationToken ct = default);
 
     /// <summary>
+    /// Lấy danh sách danh mục sắp xếp theo <c>DisplayOrder</c> rồi <c>Name</c>.
+    /// Khi <paramref name="includeEmpty"/> là <c>true</c>, trả về toàn bộ danh mục kể cả danh mục chưa có bài viết công khai (phục vụ form gửi bài).
+    /// </summary>
+    Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(bool includeEmpty, CancellationToken ct = default);
+
+    /// <summary>
     /// Đếm số lượng địa điểm công khai (<c>IsPublished == true</c> và <c>ApprovalStatus == "approved"</c>) theo đủ 4 khu vực.
     /// Khu vực chưa có địa điểm công khai trả về 0.
     /// </summary>

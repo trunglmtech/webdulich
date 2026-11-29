@@ -432,4 +432,51 @@ public class SubmitReviewControllerTests
         Assert.StartsWith("/uploads/places/", saved.ImageUrl);
         Assert.EndsWith(".jpg", saved.ImageUrl);
     }
+
+    [Fact]
+    public async Task Get_SubmitReview_IncludesEmptyCategoriesInDropdown()
+    {
+        using var factory = new SubmitReviewTestFactory();
+        await factory.SeedBaseDataAsync();
+
+        // Thêm danh mục trống (chưa có địa điểm công khai nào) để kiểm tra S1.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            db.Categories.Add(new Category
+            {
+                Name = "Ẩm thực & Chợ",
+                Slug = "am-thuc-va-cho",
+                DisplayOrder = 2,
+                CreatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = CreateNoRedirectClient(factory);
+        var response = await client.GetAsync(SubmitPath);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Biển & Đảo", html);
+        Assert.Contains("Ẩm thực & Chợ", html);
+    }
+
+    [Fact]
+    public async Task Get_Home_ShowsRealSubmitReviewCtaWithoutPr12Placeholder()
+    {
+        using var factory = new SubmitReviewTestFactory();
+        await factory.SeedBaseDataAsync();
+        using var client = CreateNoRedirectClient(factory);
+
+        var response = await client.GetAsync("/");
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("Chia sẻ trải nghiệm của bạn tại Nha Trang", html);
+        Assert.Contains("Gửi bài giới thiệu", html);
+        Assert.Contains("href=\"/dia-diem/gui-bai\"", html);
+        Assert.DoesNotContain("Sắp ra mắt · PR #12", html);
+        Assert.DoesNotContain("Gửi bài review (Sắp ra mắt)", html);
+    }
 }
