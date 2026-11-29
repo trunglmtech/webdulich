@@ -20,11 +20,24 @@ Trước khi viết code, hãy đọc tài liệu trong `docs/` để nắm yêu
 
 > **Mọi công việc liên quan giao diện — View Razor, CSS, layout, trang mới, sửa UI, responsive — PHẢI áp dụng skill `ui-ux-pro-max` trước khi bắt đầu.**
 
-1. **Đọc skill trước khi code**: đọc `.agents/skills/ui-ux-pro-max/SKILL.md` (bản OpenCode tương đương: `.opencode/skills/ui-ux-pro-max/SKILL.md`).
-2. **Lấy DESIGN SYSTEM bắt buộc** — chạy tại thư mục gốc repo:
+Skill được **cài global trên máy dev**, không nằm trong repo (repo là public, không chứa nội dung bên thứ ba). Đường dẫn theo từng harness:
+
+| Harness | Thư mục skill |
+|---|---|
+| AGY / Antigravity | `%USERPROFILE%\.agents\skills\ui-ux-pro-max\` |
+| OpenCode | `%USERPROFILE%\.opencode\skills\ui-ux-pro-max\` |
+
+1. **Đọc skill trước khi code**: đọc `SKILL.md` trong thư mục skill ở trên (theo harness đang chạy).
+2. **Lấy DESIGN SYSTEM bắt buộc** — chạy lệnh tương ứng harness (ví dụ AGY/Antigravity):
 
    ```bash
-   python .agents/skills/ui-ux-pro-max/scripts/search.py "<mô tả trang>" --design-system -p "NhaTrangTravel"
+   python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "<mô tả trang>" --design-system -p "NhaTrangTravel"
+   ```
+
+   OpenCode dùng đường dẫn `.opencode` tương ứng:
+
+   ```bash
+   python "%USERPROFILE%\.opencode\skills\ui-ux-pro-max\scripts\search.py" "<mô tả trang>" --design-system -p "NhaTrangTravel"
    ```
 
    Kết quả trả về pattern, style, colors, typography, hiệu ứng, anti-patterns và checklist. **Phải tuân theo kết quả này.**
@@ -46,10 +59,10 @@ Trước khi viết code, hãy đọc tài liệu trong `docs/` để nắm yêu
 4. **Tra cứu thêm khi cần** (trang cụ thể, thành phần, stack):
 
    ```bash
-   python .agents/skills/ui-ux-pro-max/scripts/search.py "<từ khóa>" --domain ux
-   python .agents/skills/ui-ux-pro-max/scripts/search.py "<từ khóa>" --domain style
-   python .agents/skills/ui-ux-pro-max/scripts/search.py "<từ khóa>" --domain typography
-   python .agents/skills/ui-ux-pro-max/scripts/search.py "<từ khóa>" --stack html-tailwind
+   python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "<từ khóa>" --domain ux
+   python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "<từ khóa>" --domain style
+   python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "<từ khóa>" --domain typography
+   python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "<từ khóa>" --stack html-tailwind
    ```
 
    (Dùng `--stack` phù hợp với công nghệ thực tế của trang; dự án dùng Bootstrap 5 + Razor.)
@@ -58,13 +71,15 @@ Trước khi viết code, hãy đọc tài liệu trong `docs/` để nắm yêu
 
 6. **Dán tóm tắt design system** (pattern/style/colors/typography + checklist đã kiểm) vào PR có thay đổi giao diện.
 
+> **Máy khác chưa có skill**: chạy `uipro init --ai antigravity --global` và `uipro init --ai opencode --global` (cần Python 3 + Node). Skill vẫn nằm ngoài repo, trong thư mục home của máy đó.
+
 ---
 
 ## 3. Quy tắc chung
 
 - Commit message theo **Conventional Commits** (`feat:`, `fix:`, `docs:`, `chore:`, ...).
 - **Không sửa** `.agents/hooks.json` và `.agents/.gitignore` (do Orchestrator quản lý).
-- **Không commit** `bin/`, `obj/`, `.vs/`, secrets cục bộ (`appsettings.Development.json`, `.env`).
+- **Không commit** `bin/`, `obj/`, `.vs/`, secrets cục bộ (`appsettings.Development.json`, `.env`), và không commit thư mục skill đã cài global (`.agents/skills/`, `.opencode/` đã nằm trong `.gitignore`).
 - Mọi PR phải được review trước khi merge vào `main`; giữ thay đổi đúng phạm vi đầu việc.
 - Không sửa code C# ngoài phạm vi task được giao.
 
@@ -72,13 +87,13 @@ Trước khi viết code, hãy đọc tài liệu trong `docs/` để nắm yêu
 
 ## 4. Vị trí skill
 
-Skill `ui-ux-pro-max` (kèm bộ skill thiết kế: `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`) có sẵn ở **2 nơi, nội dung như nhau**:
+Skill `ui-ux-pro-max` (kèm bộ skill thiết kế: `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`) được cài **global trên máy dev**, nội dung như nhau ở 2 nơi:
 
 | Môi trường | Thư mục |
 |---|---|
-| AGY / Antigravity | `.agents/skills/` |
-| OpenCode | `.opencode/skills/` |
+| AGY / Antigravity | `%USERPROFILE%\.agents\skills\` |
+| OpenCode | `%USERPROFILE%\.opencode\skills\` |
 
-Dùng bản nào cũng được; khi cập nhật/xem tài liệu hãy dùng đúng bản của môi trường đang chạy.
+Dùng bản nào cũng được; khi cập nhật/xem tài liệu hãy dùng đúng bản của môi trường đang chạy. Không copy skill vào repo.
 
-**Yêu cầu môi trường**: Python 3 (đã cài trên máy dev — Python 3.12.10) và CLI `uipro` (2.15.0) nếu cần cài lại skill.
+**Yêu cầu môi trường**: Python 3 (đã cài trên máy dev — Python 3.12.10), Node/npm nếu cần cài lại skill, và CLI `uipro` (2.15.0).

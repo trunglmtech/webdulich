@@ -164,26 +164,33 @@ Chi tiết quy trình phối hợp và tiêu chí merge xem tại [docs/07-quy-t
 
 ## 8. Skill thiết kế giao diện
 
-Repo đã tích hợp sẵn skill **`ui-ux-pro-max`** (kèm bộ skill thiết kế `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`):
+Skill **`ui-ux-pro-max`** (kèm bộ skill thiết kế `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`) được **cài global trên máy dev**, không nằm trong repo (repo public, không chứa nội dung bên thứ ba). Đường dẫn theo từng harness:
 
-- `.agents/skills/` — cho **AGY / Antigravity**
-- `.opencode/skills/` — cho **OpenCode** (nội dung như nhau, dùng bản nào cũng được)
+- **AGY / Antigravity**: `%USERPROFILE%\.agents\skills\`
+- **OpenCode**: `%USERPROFILE%\.opencode\skills\` (nội dung như nhau, dùng bản nào cũng được)
 
 > **Mọi thay đổi giao diện (View Razor, CSS, layout, trang mới, sửa UI, responsive) đều PHẢI dùng skill này** trước khi bắt đầu. Quy tắc chi tiết nằm trong [AGENTS.md](AGENTS.md).
 
-Lấy DESIGN SYSTEM cho một trang (chạy tại thư mục gốc repo):
+Lấy DESIGN SYSTEM cho một trang (ví dụ với Antigravity; OpenCode đổi `.agents` thành `.opencode`):
 
 ```bash
-python .agents/skills/ui-ux-pro-max/scripts/search.py "trang danh sách địa điểm du lịch" --design-system -p "NhaTrangTravel"
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "trang danh sách địa điểm du lịch" --design-system -p "NhaTrangTravel"
 ```
 
 Tra cứu thêm theo lĩnh vực hoặc stack:
 
 ```bash
-python .agents/skills/ui-ux-pro-max/scripts/search.py "hero section" --domain ux
-python .agents/skills/ui-ux-pro-max/scripts/search.py "category card" --domain style
-python .agents/skills/ui-ux-pro-max/scripts/search.py "heading" --domain typography
-python .agents/skills/ui-ux-pro-max/scripts/search.py "navbar" --stack html-tailwind
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "hero section" --domain ux
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "category card" --domain style
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "heading" --domain typography
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "navbar" --stack html-tailwind
 ```
 
-**Yêu cầu môi trường**: cần **Python 3** (đã cài trên máy dev). Nếu lệnh `python` không chạy (ví dụ Windows chỉ trỏ tới alias Microsoft Store), dùng `py -3` hoặc đường dẫn đầy đủ tới `python.exe` (vd. `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`).
+**Cài lại skill trên máy khác** (cần Python 3 + Node):
+
+```bash
+uipro init --ai antigravity --global
+uipro init --ai opencode --global
+```
+
+**Yêu cầu môi trường**: cần **Python 3** (đã cài trên máy dev). Nếu lệnh `python` không chạy (một số shell cũ chưa nạp lại PATH), dùng đường dẫn đầy đủ tới `python.exe`, ví dụ `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`.

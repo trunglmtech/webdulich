@@ -37,5 +37,5 @@
 - [ ] Commit message tuân thủ chuẩn **Conventional Commits**.
 - [ ] Không commit file build (`bin/`, `obj/`), `.vs/` hay secrets cục bộ (`appsettings.Development.json`).
 - [ ] (Nếu có code Admin/Form) Đã kiểm tra `[Authorize(Roles = "Admin")]`, Anti-Forgery Token và ViewModel validation.
-- [ ] Nếu PR có thay đổi giao diện: đã đọc `.agents/skills/ui-ux-pro-max/SKILL.md` và chạy `search.py --design-system` (dán tóm tắt design system vào PR).
+- [ ] Nếu PR có thay đổi giao diện: đã đọc `ui-ux-pro-max/SKILL.md` trong skill cài global (`%USERPROFILE%\.agents\skills\` cho AGY, `%USERPROFILE%\.opencode\skills\` cho OpenCode) và chạy `search.py --design-system` (dán tóm tắt design system vào PR).
 - [ ] Đã sẵn sàng cho **AGY (Opus 5.5)** review trước khi merge vào `main`.
