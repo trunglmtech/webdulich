@@ -1,7 +1,106 @@
+@using NhaTrangTravel.Web.Services
 @{
     ViewData["Title"] = "Bảng điều khiển quản trị";
-    // TODO (PR #7 / PR #12): Replace this minimal placeholder view with full Admin Dashboard UI and stats.
+    var fullNameClaim = User.FindFirst(AuthClaimsFactory.FullNameClaimType)?.Value;
+    var displayName = !string.IsNullOrWhiteSpace(fullNameClaim)
+        ? fullNameClaim
+        : (User.Identity?.Name ?? "Quản trị viên");
 }
 
-<h1>Khu vực quản trị — Dashboard</h1>
-<p>Xin chào, @User.Identity?.Name.</p>
+<section class="mb-4" aria-labelledby="dashboard-welcome-title">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Tổng quan hệ thống</span>
+                <h1 id="dashboard-welcome-title" class="h3 fw-bold mb-1">
+                    Xin chào, @displayName
+                </h1>
+                <p class="mb-0" style="color: var(--color-muted-foreground);">
+                    Khung giao diện quản trị đã sẵn sàng. Dữ liệu thống kê thực tế từ SQL Server sẽ được kết nối ở PR #11.
+                </p>
+            </div>
+            <span class="placeholder-pill">TODO PR #11 &middot; Số liệu thật</span>
+        </div>
+    </div>
+</section>
+
+<section class="mb-4" aria-labelledby="dashboard-stats-heading">
+    <h2 id="dashboard-stats-heading" class="visually-hidden">Thống kê tổng quan (placeholder)</h2>
+
+    <div class="row row-cols-1 row-cols-md-3 g-4">
+        <div class="col">
+            <article class="admin-stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="story-card-icon mb-0" aria-hidden="true">
+                        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                    </span>
+                    <span class="placeholder-pill">TODO PR #11</span>
+                </div>
+                <div>
+                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Tổng số địa điểm</div>
+                    <div class="admin-stat-value">&mdash;</div>
+                </div>
+                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                    Thống kê địa điểm du lịch đang hiển thị và tạm ẩn sẽ nạp từ <code>PlaceService</code>.
+                </p>
+            </article>
+        </div>
+
+        <div class="col">
+            <article class="admin-stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="story-card-icon mb-0" aria-hidden="true">
+                        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="14" width="7" height="7" rx="1" />
+                            <rect x="3" y="14" width="7" height="7" rx="1" />
+                        </svg>
+                    </span>
+                    <span class="placeholder-pill">TODO PR #11</span>
+                </div>
+                <div>
+                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Danh mục du lịch</div>
+                    <div class="admin-stat-value">&mdash;</div>
+                </div>
+                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                    Số lượng nhóm danh mục (Biển đảo, Di tích, Ẩm thực...) sẽ nạp từ <code>CategoryService</code>.
+                </p>
+            </article>
+        </div>
+
+        <div class="col">
+            <article class="admin-stat-card">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="story-card-icon mb-0" aria-hidden="true">
+                        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
+                            <circle cx="12" cy="12" r="3" />
+                        </svg>
+                    </span>
+                    <span class="placeholder-pill">TODO PR #11</span>
+                </div>
+                <div>
+                    <div class="small fw-semibold" style="color: var(--color-muted-foreground);">Tổng lượt xem</div>
+                    <div class="admin-stat-value">&mdash;</div>
+                </div>
+                <p class="small mb-0" style="color: var(--color-muted-foreground);">
+                    Tổng lượt xem địa điểm và bảng 5 địa điểm cập nhật gần nhất sẽ bổ sung ở PR #11.
+                </p>
+            </article>
+        </div>
+    </div>
+</section>
+
+<section aria-labelledby="dashboard-roadmap-heading">
+    <div class="aurora-panel">
+        <h2 id="dashboard-roadmap-heading" class="h5 fw-bold mb-2">Lộ trình tính năng quản trị</h2>
+        <p class="small mb-0" style="color: var(--color-muted-foreground);">
+            Các mục <strong>Địa điểm</strong> và <strong>Danh mục</strong> trên thanh bên trái là placeholder có chủ đích cho các PR CRUD quản trị tiếp theo.
+            Mọi tuyến dưới <code>/Admin/*</code> hiện đã được bảo vệ bằng <code>[Authorize(Roles = "Admin")]</code> và Anti-Forgery Token.
+        </p>
+    </div>
+</section>
