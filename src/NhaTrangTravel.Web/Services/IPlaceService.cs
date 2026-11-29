@@ -1,0 +1,33 @@
+using NhaTrangTravel.Web.Models;
+
+namespace NhaTrangTravel.Web.Services;
+
+/// <summary>
+/// Dịch vụ truy vấn địa điểm du lịch công khai (tuân thủ INV-3: luôn lọc <c>IsPublished == true</c> và <c>ApprovalStatus == "approved"</c>).
+/// </summary>
+public interface IPlaceService
+{
+    /// <summary>
+    /// Lấy danh sách địa điểm công khai có phân trang, tìm kiếm, lọc danh mục và khu vực,
+    /// sắp xếp ưu tiên bài đang HOT (<c>BoostUntil &gt; nowUtc</c>), nổi bật, mới nhất.
+    /// Nếu <see cref="PlaceQuery.Region"/> không hợp lệ thì bỏ qua bộ lọc khu vực và trả về tất cả khu vực.
+    /// </summary>
+    Task<PagedResult<Place>> GetPagedAsync(PlaceQuery query, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lấy chi tiết một địa điểm công khai theo <paramref name="id"/> (không tự tăng <c>ViewCount</c>).
+    /// Trả về <c>null</c> nếu không tồn tại hoặc chưa xuất bản/chưa được duyệt.
+    /// </summary>
+    Task<Place?> GetPublishedByIdAsync(int id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lấy danh sách địa điểm nổi bật cho Trang chủ, bao gồm cả bài đang được đẩy HOT (<c>BoostUntil &gt; nowUtc</c>)
+    /// lẫn bài đánh dấu nổi bật (<c>IsFeatured</c>), sắp xếp theo thứ tự ưu tiên HOT trước.
+    /// </summary>
+    Task<IReadOnlyList<Place>> GetFeaturedForHomeAsync(int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lấy tối đa <paramref name="limit"/> địa điểm công khai liên quan cùng danh mục và khác <paramref name="placeId"/>.
+    /// </summary>
+    Task<IReadOnlyList<Place>> GetRelatedAsync(int placeId, int limit, CancellationToken ct = default);
+}

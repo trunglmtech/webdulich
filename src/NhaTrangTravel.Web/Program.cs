@@ -24,6 +24,7 @@ builder.Services.AddMemoryCache();
 builder.Services.AddScoped<IPasswordHashService, BcryptPasswordHashService>();
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddScoped<IAuthService, AuthService>();
+builder.Services.AddScoped<IPlaceService, PlaceService>();
 builder.Services.AddScoped<AuthCookieEvents>();
 
 builder.Services

@@ -41,7 +41,6 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<int>("DisplayOrder")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
@@ -88,6 +87,26 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(255)");
 
+                    b.Property<string>("ApprovalStatus")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("approved");
+
+                    b.Property<string>("AuthorEmail")
+                        .HasMaxLength(100)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AuthorName")
+                        .HasMaxLength(100)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<DateTime?>("BoostUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("CategoryId")
                         .HasColumnType("int");
 
@@ -103,13 +122,16 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         .IsRequired()
                         .HasColumnType("nvarchar(max)");
 
+                    b.Property<decimal>("DonationTotal")
+                        .HasColumnType("decimal(18,0)")
+                        .HasDefaultValue(0m);
+
                     b.Property<string>("ImageUrl")
                         .HasMaxLength(500)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(500)");
 
                     b.Property<bool>("IsFeatured")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
@@ -127,6 +149,23 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         .HasMaxLength(100)
                         .IsUnicode(true)
                         .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("OwnerType")
+                        .IsRequired()
+                        .HasMaxLength(10)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(10)")
+                        .HasDefaultValue("admin");
+
+                    b.Property<int?>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("nha-trang");
 
                     b.Property<string>("Slug")
                         .IsRequired()
@@ -149,12 +188,19 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         .HasColumnType("datetime2");
 
                     b.Property<int>("ViewCount")
-                        .ValueGeneratedOnAdd()
                         .HasColumnType("int")
                         .HasDefaultValue(0);
 
                     b.HasKey("Id")
                         .HasName("PK_Places");
+
+                    b.HasIndex("ApprovalStatus")
+                        .HasDatabaseName("IX_Places_ApprovalStatus");
+
+                    b.HasIndex("BoostUntil")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Places_BoostUntil")
+                        .HasFilter("[BoostUntil] IS NOT NULL");
 
                     b.HasIndex("CategoryId")
                         .HasDatabaseName("IX_Places_CategoryId");
@@ -165,9 +211,15 @@ namespace NhaTrangTravel.Web.Data.Migrations
                     b.HasIndex("Name")
                         .HasDatabaseName("IX_Places_Name");
 
+                    b.HasIndex("Region")
+                        .HasDatabaseName("IX_Places_Region");
+
                     b.HasIndex("Slug")
                         .IsUnique()
                         .HasDatabaseName("UQ_Places_Slug");
+
+                    b.HasIndex("IsPublished", "ApprovalStatus")
+                        .HasDatabaseName("IX_Places_Public");
 
                     b.HasIndex("IsPublished", "IsFeatured", "CreatedAt")
                         .IsDescending(false, false, true)
@@ -175,6 +227,20 @@ namespace NhaTrangTravel.Web.Data.Migrations
 
                     b.ToTable("Places", null, t =>
                         {
+                            t.HasCheckConstraint("CK_Places_AdminAlwaysApproved", "[OwnerType] = N'tourist' OR [ApprovalStatus] = N'approved'");
+
+                            t.HasCheckConstraint("CK_Places_ApprovalStatus", "[ApprovalStatus] IN (N'pending', N'approved', N'rejected')");
+
+                            t.HasCheckConstraint("CK_Places_DonationTotal", "[DonationTotal] >= 0");
+
+                            t.HasCheckConstraint("CK_Places_OwnerType", "[OwnerType] IN (N'admin', N'tourist')");
+
+                            t.HasCheckConstraint("CK_Places_PublishedRequiresApproved", "[IsPublished] = 0 OR [ApprovalStatus] = N'approved'");
+
+                            t.HasCheckConstraint("CK_Places_Rating", "[Rating] IS NULL OR ([Rating] >= 1 AND [Rating] <= 5)");
+
+                            t.HasCheckConstraint("CK_Places_Region", "[Region] IN (N'nha-trang', N'bac-nha-trang', N'nam-nha-trang', N'tay-nha-trang')");
+
                             t.HasCheckConstraint("CK_Places_ViewCount", "[ViewCount] >= 0");
                         });
                 });

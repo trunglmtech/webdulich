@@ -142,6 +142,20 @@ public class DbContextModelTests
         Assert.Equal(false, placeEntity.FindProperty(nameof(Place.IsFeatured))!.GetDefaultValue());
         Assert.Equal(true, placeEntity.FindProperty(nameof(Place.IsPublished))!.GetDefaultValue());
         Assert.Equal(0, placeEntity.FindProperty(nameof(Place.ViewCount))!.GetDefaultValue());
+        AssertColumn(placeEntity, nameof(Place.Region), isNullable: false, maxLength: 20);
+        Assert.Equal(RegionLabels.NhaTrangKey, placeEntity.FindProperty(nameof(Place.Region))!.GetDefaultValue());
+        AssertColumn(placeEntity, nameof(Place.OwnerType), isNullable: false, maxLength: 10);
+        Assert.Equal(OwnerTypes.Admin, placeEntity.FindProperty(nameof(Place.OwnerType))!.GetDefaultValue());
+        AssertColumn(placeEntity, nameof(Place.ApprovalStatus), isNullable: false, maxLength: 20);
+        Assert.Equal(ApprovalStatuses.Approved, placeEntity.FindProperty(nameof(Place.ApprovalStatus))!.GetDefaultValue());
+        AssertColumn(placeEntity, nameof(Place.AuthorName), isNullable: true, maxLength: 100);
+        AssertColumn(placeEntity, nameof(Place.AuthorEmail), isNullable: true, maxLength: 100);
+        Assert.True(placeEntity.FindProperty(nameof(Place.Rating))!.IsNullable);
+        Assert.Equal("decimal(18,0)", placeEntity.FindProperty(nameof(Place.DonationTotal))!.GetColumnType());
+        Assert.False(placeEntity.FindProperty(nameof(Place.DonationTotal))!.IsNullable);
+        Assert.Equal(0m, placeEntity.FindProperty(nameof(Place.DonationTotal))!.GetDefaultValue());
+        Assert.Equal("datetime2", placeEntity.FindProperty(nameof(Place.BoostUntil))!.GetColumnType());
+        Assert.True(placeEntity.FindProperty(nameof(Place.BoostUntil))!.IsNullable);
         Assert.False(placeEntity.FindProperty(nameof(Place.CategoryId))!.IsNullable);
         Assert.False(placeEntity.FindProperty(nameof(Place.CreatedByUserId))!.IsNullable);
         Assert.Equal("SYSUTCDATETIME()", placeEntity.FindProperty(nameof(Place.CreatedAt))!.GetDefaultValueSql());
@@ -157,6 +171,20 @@ public class DbContextModelTests
         AssertIndex(placeEntity, "IX_Places_CategoryId", isUnique: false);
         AssertIndex(placeEntity, "IX_Places_CreatedByUserId", isUnique: false);
         AssertIndex(placeEntity, "IX_Places_Name", isUnique: false);
+        AssertIndex(placeEntity, "IX_Places_Region", isUnique: false);
+        AssertIndex(placeEntity, "IX_Places_ApprovalStatus", isUnique: false);
+
+        var boostUntilIndex = AssertIndex(placeEntity, "IX_Places_BoostUntil", isUnique: false);
+        Assert.Equal(new[] { nameof(Place.BoostUntil) }, boostUntilIndex.Properties.Select(p => p.Name).ToArray());
+        // EF Core 8 convention: IsDescending == null means all ASC; non-null empty array means all DESC.
+        Assert.NotNull(boostUntilIndex.IsDescending);
+        Assert.Empty(boostUntilIndex.IsDescending);
+        Assert.Equal("[BoostUntil] IS NOT NULL", boostUntilIndex.GetFilter());
+
+        var publicIndex = AssertIndex(placeEntity, "IX_Places_Public", isUnique: false);
+        Assert.Equal(
+            new[] { nameof(Place.IsPublished), nameof(Place.ApprovalStatus) },
+            publicIndex.Properties.Select(p => p.Name).ToArray());
 
         var publishedFeaturedIndex = AssertIndex(placeEntity, "IX_Places_Published_Featured", isUnique: false);
         Assert.Equal(
@@ -178,6 +206,35 @@ public class DbContextModelTests
 
         var viewCountCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_ViewCount");
         Assert.Contains("ViewCount", viewCountCheck.Sql);
+
+        var regionCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_Region");
+        Assert.Contains("nha-trang", regionCheck.Sql);
+        Assert.Contains("bac-nha-trang", regionCheck.Sql);
+        Assert.Contains("nam-nha-trang", regionCheck.Sql);
+        Assert.Contains("tay-nha-trang", regionCheck.Sql);
+
+        var ownerTypeCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_OwnerType");
+        Assert.Contains("admin", ownerTypeCheck.Sql);
+        Assert.Contains("tourist", ownerTypeCheck.Sql);
+
+        var approvalCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_ApprovalStatus");
+        Assert.Contains("pending", approvalCheck.Sql);
+        Assert.Contains("approved", approvalCheck.Sql);
+        Assert.Contains("rejected", approvalCheck.Sql);
+
+        var ratingCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_Rating");
+        Assert.Contains("Rating", ratingCheck.Sql);
+
+        var donationCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_DonationTotal");
+        Assert.Contains("DonationTotal", donationCheck.Sql);
+
+        var publishedApprovedCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_PublishedRequiresApproved");
+        Assert.Contains("IsPublished", publishedApprovedCheck.Sql);
+        Assert.Contains("ApprovalStatus", publishedApprovedCheck.Sql);
+
+        var adminApprovedCheck = Assert.Single(placeEntity.GetCheckConstraints(), c => c.Name == "CK_Places_AdminAlwaysApproved");
+        Assert.Contains("OwnerType", adminApprovedCheck.Sql);
+        Assert.Contains("ApprovalStatus", adminApprovedCheck.Sql);
     }
 
     private static void AssertColumn(IEntityType entityType, string propertyName, bool isNullable, int maxLength)

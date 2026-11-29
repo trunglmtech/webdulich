@@ -146,6 +146,29 @@ public class ApplicationDbContext : DbContext
             entity.ToTable("Places", table =>
             {
                 table.HasCheckConstraint("CK_Places_ViewCount", "[ViewCount] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Places_Region",
+                    "[Region] IN (N'nha-trang', N'bac-nha-trang', N'nam-nha-trang', N'tay-nha-trang')");
+                table.HasCheckConstraint(
+                    "CK_Places_OwnerType",
+                    "[OwnerType] IN (N'admin', N'tourist')");
+                table.HasCheckConstraint(
+                    "CK_Places_ApprovalStatus",
+                    "[ApprovalStatus] IN (N'pending', N'approved', N'rejected')");
+                table.HasCheckConstraint(
+                    "CK_Places_Rating",
+                    "[Rating] IS NULL OR ([Rating] >= 1 AND [Rating] <= 5)");
+                table.HasCheckConstraint(
+                    "CK_Places_DonationTotal",
+                    "[DonationTotal] >= 0");
+                // INV-3 & INV-5: Không bao giờ cho phép xuất bản bài chưa được duyệt (pending/rejected).
+                table.HasCheckConstraint(
+                    "CK_Places_PublishedRequiresApproved",
+                    "[IsPublished] = 0 OR [ApprovalStatus] = N'approved'");
+                // INV-1: Địa điểm chính thức của Admin luôn có trạng thái approved.
+                table.HasCheckConstraint(
+                    "CK_Places_AdminAlwaysApproved",
+                    "[OwnerType] = N'tourist' OR [ApprovalStatus] = N'approved'");
             });
 
             entity.HasKey(p => p.Id)
@@ -205,6 +228,46 @@ public class ApplicationDbContext : DbContext
                 .HasDefaultValue(0)
                 .ValueGeneratedNever();
 
+            entity.Property(p => p.Region)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(true)
+                .HasDefaultValue(RegionLabels.NhaTrangKey)
+                .ValueGeneratedNever();
+
+            entity.Property(p => p.OwnerType)
+                .IsRequired()
+                .HasMaxLength(10)
+                .IsUnicode(true)
+                .HasDefaultValue(OwnerTypes.Admin)
+                .ValueGeneratedNever();
+
+            entity.Property(p => p.ApprovalStatus)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(true)
+                .HasDefaultValue(ApprovalStatuses.Approved)
+                .ValueGeneratedNever();
+
+            entity.Property(p => p.AuthorName)
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(p => p.AuthorEmail)
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(p => p.Rating);
+
+            entity.Property(p => p.DonationTotal)
+                .IsRequired()
+                .HasColumnType("decimal(18,0)")
+                .HasDefaultValue(0m)
+                .ValueGeneratedNever();
+
+            entity.Property(p => p.BoostUntil)
+                .HasColumnType("datetime2");
+
             entity.Property(p => p.CategoryId)
                 .IsRequired();
 
@@ -247,6 +310,20 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(p => p.Name)
                 .HasDatabaseName("IX_Places_Name");
+
+            entity.HasIndex(p => p.Region)
+                .HasDatabaseName("IX_Places_Region");
+
+            entity.HasIndex(p => p.ApprovalStatus)
+                .HasDatabaseName("IX_Places_ApprovalStatus");
+
+            entity.HasIndex(p => p.BoostUntil)
+                .IsDescending(true)
+                .HasFilter("[BoostUntil] IS NOT NULL")
+                .HasDatabaseName("IX_Places_BoostUntil");
+
+            entity.HasIndex(p => new { p.IsPublished, p.ApprovalStatus })
+                .HasDatabaseName("IX_Places_Public");
         });
     }
 }

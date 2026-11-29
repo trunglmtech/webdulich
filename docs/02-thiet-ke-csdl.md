@@ -200,6 +200,7 @@ Hai ràng buộc `CHECK` liên cột thực thi trực tiếp `INV-1`, `INV-3`, 
 | `IX_Places_Region` | `Places` | `Region` | Tối ưu lọc địa điểm theo 4 khu vực |
 | `IX_Places_ApprovalStatus` | `Places` | `ApprovalStatus` | Tối ưu truy vấn hàng đợi bài review chờ duyệt của Admin |
 | `IX_Places_BoostUntil` | `Places` | `BoostUntil DESC` *(Filtered: `WHERE BoostUntil IS NOT NULL`)* | Tối ưu truy vấn các bài đang được đẩy (**HOT**) theo chiều giảm dần; bỏ qua các dòng `NULL` để giảm dung lượng index và chi phí ghi |
+| `IX_Places_Public` | `Places` | `IsPublished`, `ApprovalStatus` | Tối ưu điều kiện lọc công khai bắt buộc (`IsPublished = 1 AND ApprovalStatus = N'approved'`) theo INV-3 |
 
 ### 4.3. Đánh đổi thiết kế (Design Trade-offs) & Giới hạn của `IMemoryCache` khi giữ đúng 3 bảng
 Để tuân thủ tuyệt đối ràng buộc **đúng 3 bảng** (`Users`, `Categories`, `Places`) theo yêu cầu đồ án (CLO2) mà vẫn đáp ứng 3 chức năng mở rộng, thiết kế chấp nhận các đánh đổi có chủ đích sau (đặc biệt cho hàng đợi donate lưu trên `IMemoryCache`):
@@ -289,6 +290,7 @@ CREATE INDEX IX_Places_Region ON dbo.Places(Region);
 CREATE INDEX IX_Places_ApprovalStatus ON dbo.Places(ApprovalStatus);
 CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil DESC)
     WHERE BoostUntil IS NOT NULL;
+CREATE INDEX IX_Places_Public ON dbo.Places(IsPublished, ApprovalStatus);
 ```
 
 > **Lý do dùng Filtered Index `DESC` cho `IX_Places_BoostUntil`**: Đa số bản ghi `Places` không được boost (`BoostUntil IS NULL`), nên điều kiện lọc `WHERE BoostUntil IS NOT NULL` giúp index rất gọn và giảm chi phí cập nhật khi thêm/sửa địa điểm thường; đồng thời sắp xếp `DESC` khớp trực tiếp thứ tự ưu tiên bài đang HOT.
@@ -321,18 +323,19 @@ CREATE INDEX IX_Places_Region ON dbo.Places(Region);
 CREATE INDEX IX_Places_ApprovalStatus ON dbo.Places(ApprovalStatus);
 CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil DESC)
     WHERE BoostUntil IS NOT NULL;
+CREATE INDEX IX_Places_Public ON dbo.Places(IsPublished, ApprovalStatus);
 ```
 
 ### 5.2. Kế hoạch backfill `Region` cho 14 địa điểm seed hiện có
 
 Khi chạy Migration thêm cột `Region NOT NULL CONSTRAINT DF_Places_Region DEFAULT N'nha-trang'`, SQL Server sẽ tự động điền giá trị mặc định `'nha-trang'` cho toàn bộ **14 bản ghi địa điểm seed hiện có**. Để bộ lọc 4 khu vực phản ánh đúng địa lý thực tế tại Nha Trang, PR cập nhật `DbSeeder` tiếp theo sẽ backfill lại đúng `Region` cho từng địa điểm:
 
-| Khu vực (`Region`) | Nhãn hiển thị | Nhóm địa điểm seed dự kiến gán lại |
+| Khu vực (`Region`) | Nhãn hiển thị | Nhóm địa điểm seed gán lại (phân bố 6 / 5 / 2 / 1) |
 |---|---|---|
-| `nha-trang` | **Nha Trang** *(trung tâm)* | Chùa Long Sơn, Nhà thờ Núi (Nhà thờ Đá), Chợ Đầm, Viện Hải dương học, Bãi biển Trần Phú / Quảng trường 2/4, Chợ đêm Nha Trang |
-| `bac-nha-trang` | **Bắc Nha Trang** | Tháp Bà Ponagar, Hòn Chồng, Suối khoáng nóng I-Resort, Vịnh Ninh Vân, Đảo Điệp Sơn |
-| `nam-nha-trang` | **Nam Nha Trang** | Đảo Hòn Mun, VinWonders Nha Trang (Hòn Tre), Bãi Dài |
-| `tay-nha-trang` | **Tây Nha Trang** | Các điểm sinh thái/làng nghề phía Tây (sẽ bổ sung hoặc phân bổ lại trong PR cập nhật seed để đủ dữ liệu kiểm thử cả 4 khu vực) |
+| `nha-trang` | **Nha Trang** *(trung tâm — 6)* | Vịnh Nha Trang, Nhà thờ Núi Nha Trang, Chùa Long Sơn, Chợ Đầm, Chợ Xóm Mới, Công viên nước Hòn Tằm |
+| `bac-nha-trang` | **Bắc Nha Trang** *(2)* | Tháp Bà Ponagar, Hòn Chồng |
+| `nam-nha-trang` | **Nam Nha Trang** *(5)* | Hòn Mun, VinWonders Nha Trang (Đảo Hòn Tre — phía Nam vịnh Nha Trang), Bãi Dài Cam Ranh, Đảo Bình Ba, Làng chài Nha Trang |
+| `tay-nha-trang` | **Tây Nha Trang** *(1)* | Thác Yang Bay |
 
 ---
 
