@@ -12,17 +12,27 @@
 ## Tính năng
 
 ### Khu vực công khai
-- Trang chủ giới thiệu du lịch Nha Trang và hiển thị các địa điểm nổi bật.
-- Danh sách địa điểm hỗ trợ lọc theo danh mục (`Categories`) và phân trang.
+- Trang chủ giới thiệu du lịch Nha Trang, ưu tiên hiển thị các bài đang được đẩy (**HOT**) và các địa điểm nổi bật.
+- Danh sách địa điểm hỗ trợ lọc theo danh mục (`Categories`), lọc theo khu vực và phân trang.
 - Trang chi tiết địa điểm hiển thị hình ảnh, mô tả, địa chỉ, giờ mở cửa, giá vé tham khảo, lượt xem và các địa điểm liên quan.
-- Tìm kiếm theo từ khóa tiếng Việt kết hợp bộ lọc danh mục; hiển thị trạng thái rỗng thân thiện khi không có kết quả.
+- Tìm kiếm theo từ khóa tiếng Việt kết hợp bộ lọc danh mục và khu vực; hiển thị trạng thái rỗng thân thiện khi không có kết quả.
 - Giao diện responsive xây dựng trên Bootstrap 5, tương thích từ màn hình điện thoại (`375px`) đến máy tính (`1440px`).
+
+### Cộng đồng & tương tác
+- **Khách gửi bài review địa điểm**: khách truy cập (không cần đăng nhập) có thể gửi bài review kèm điểm đánh giá 1–5 sao, khu vực và ảnh minh họa tùy chọn; bài mới luôn vào trạng thái chờ duyệt (`IsPublished = false`) và chỉ hiển thị sau khi quản trị viên duyệt.
+- **Kiểm duyệt nội dung**: quản trị viên xem danh sách bài review chờ duyệt trong `/Admin` để duyệt cho hiển thị công khai hoặc từ chối.
+- **Ủng hộ (donate) đẩy bài HOT**: khách có thể gửi yêu cầu ủng hộ bài review theo 4 mức mô phỏng (`30.000đ` = 7 ngày, `50.000đ` = 15 ngày, `100.000đ` = 30 ngày, `200.000đ` = 60 ngày) với hướng dẫn chuyển khoản mô phỏng; khi quản trị viên xác nhận đã nhận tiền, bài được cộng dồn tổng ủng hộ, gắn nhãn **HOT** và đẩy lên đầu trang chủ/danh sách trong thời hạn tương ứng.
+
+### Khu vực
+- Phân loại toàn bộ địa điểm và bài review theo **4 khu vực**: **Nha Trang** (trung tâm), **Bắc Nha Trang**, **Nam Nha Trang** và **Tây Nha Trang**.
+- Hỗ trợ lọc danh sách địa điểm theo khu vực (tự fallback về tất cả khi tham số không hợp lệ); quản trị viên chọn khu vực khi tạo/sửa địa điểm và khách chọn khu vực khi gửi bài review.
 
 ### Khu vực quản trị (`/Admin`)
 - Đăng nhập, đăng ký tài khoản thường và đăng xuất.
 - Trang tổng quan (`Dashboard`) thống kê số lượng địa điểm, danh mục, người dùng và lượt xem.
 - Quản lý danh mục địa điểm (`Categories`): xem danh sách, thêm, sửa và xóa (chặn xóa khi còn địa điểm tham chiếu).
-- Quản lý địa điểm du lịch (`Places`): xem, tìm kiếm, thêm, sửa, xóa kèm tải lên hình ảnh đại diện.
+- Quản lý địa điểm du lịch (`Places`): xem, tìm kiếm, thêm, sửa, xóa kèm chọn khu vực và tải lên hình ảnh đại diện.
+- Duyệt hoặc từ chối bài review do khách gửi và xác nhận yêu cầu ủng hộ đẩy bài.
 
 ### Bảo mật
 - **Băm mật khẩu**: sử dụng BCrypt (`BCrypt.Net-Next`) với work factor `12`, giới hạn mật khẩu theo chuẩn 72 byte UTF-8.
@@ -96,7 +106,7 @@ Cơ sở dữ liệu SQL Server (`NhaTrangTravelDb`) gồm **3 bảng** chính:
 
 - **`Users`**: lưu tài khoản người dùng (`Username`, `Email`, `PasswordHash`, `FullName`, `Role`, `IsActive`, `CreatedAt`, `UpdatedAt`), ràng buộc `UNIQUE` trên `Username`/`Email` và `CHECK` vai trò chỉ nhận `Admin` hoặc `User`.
 - **`Categories`**: lưu danh mục loại hình du lịch (`Name`, `Slug`, `Description`, `DisplayOrder`), ràng buộc `UNIQUE` trên `Name` và `Slug`.
-- **`Places`**: lưu thông tin địa điểm du lịch (`Name`, `Slug`, `Summary`, `Description`, `Address`, `ImageUrl`, `OpeningHours`, `TicketPrice`, `IsFeatured`, `IsPublished`, `ViewCount`, `CategoryId`, `CreatedByUserId`), ràng buộc `UNIQUE` trên `Slug` và `CHECK (ViewCount >= 0)`.
+- **`Places`**: lưu thông tin địa điểm du lịch và bài review khách gửi (`Name`, `Slug`, `Summary`, `Description`, `Address`, `ImageUrl`, `OpeningHours`, `TicketPrice`, `IsFeatured`, `IsPublished`, `ViewCount`, `CategoryId`, `CreatedByUserId`), bổ sung 8 cột mở rộng (`Region`, `OwnerType`, `ApprovalStatus`, `AuthorName`, `AuthorEmail`, `Rating`, `DonationTotal`, `BoostUntil`) để hỗ trợ 4 khu vực, kiểm duyệt review và đẩy bài HOT mà vẫn giữ đúng 3 bảng; có ràng buộc `UNIQUE` trên `Slug` và các `CHECK` toàn vẹn miền giá trị.
 
 Quan hệ khóa ngoại:
 - `Categories (1) ──< Places (N)` qua `CategoryId` (`ON DELETE NO ACTION` để tránh xóa nhầm danh mục còn địa điểm).
@@ -215,18 +225,18 @@ Hiện tại dự án có **60 bài kiểm thử tự động** trong `tests/Nha
 | `SeedingStartupTests` | 2 | Cơ chế opt-in `SeedData:Enabled` và khởi động an toàn khi CSDL chưa sẵn sàng |
 | `SmokeTests` | 1 | Khởi chạy trang chủ và HTTP security headers |
 
-Kịch bản kiểm thử thủ công chi tiết (28 test case) xem tại [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md).
+Kịch bản kiểm thử thủ công chi tiết (38 test case) xem tại [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md).
 
 ## Tài liệu
 
 | STT | Tài liệu | Mô tả |
 |---|---|---|
-| 1 | [docs/01-phan-tich-yeu-cau.md](docs/01-phan-tich-yeu-cau.md) | Phân tích yêu cầu chức năng, phi chức năng và tác nhân hệ thống |
-| 2 | [docs/02-thiet-ke-csdl.md](docs/02-thiet-ke-csdl.md) | Thiết kế cơ sở dữ liệu 3 bảng SQL Server, ràng buộc và sơ đồ ERD |
-| 3 | [docs/03-thiet-ke-kien-truc-mvc.md](docs/03-thiet-ke-kien-truc-mvc.md) | Kiến trúc ASP.NET Core MVC, luồng xử lý request, xác thực và bảo mật |
-| 4 | [docs/04-use-case.md](docs/04-use-case.md) | Sơ đồ tổng quát và đặc tả chi tiết 12 Use Case (`UC-01` đến `UC-12`) |
+| 1 | [docs/01-phan-tich-yeu-cau.md](docs/01-phan-tich-yeu-cau.md) | Phân tích yêu cầu chức năng (`FR-01`..`FR-18`), phi chức năng (`NFR-01`..`NFR-11`), tác nhân và ma trận truy vết |
+| 2 | [docs/02-thiet-ke-csdl.md](docs/02-thiet-ke-csdl.md) | Thiết kế cơ sở dữ liệu đúng 3 bảng SQL Server (kèm 8 cột mở rộng trên `Places`), ràng buộc và sơ đồ ERD |
+| 3 | [docs/03-thiet-ke-kien-truc-mvc.md](docs/03-thiet-ke-kien-truc-mvc.md) | Kiến trúc ASP.NET Core MVC, dịch vụ mở rộng, luồng xử lý request, xác thực và bảo mật |
+| 4 | [docs/04-use-case.md](docs/04-use-case.md) | Sơ đồ tổng quát và đặc tả chi tiết 16 Use Case (`UC-01` đến `UC-16`) |
 | 5 | [docs/05-ke-hoach-8-tuan.md](docs/05-ke-hoach-8-tuan.md) | Lộ trình triển khai 8 tuần, danh sách đầu việc, nhánh Git và tiêu chí kiểm thử |
-| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Chiến lược kiểm thử và 28 kịch bản kiểm thử Positive, Negative và Security |
+| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Chiến lược kiểm thử và 38 kịch bản kiểm thử Positive, Negative và Security (`TC-01`..`TC-38`) |
 | 7 | [docs/07-quy-trinh-lam-viec-va-review.md](docs/07-quy-trinh-lam-viec-va-review.md) | Quy trình Git/GitHub, chuẩn Conventional Commits tiếng Việt và checklist review PR |
 
 ## Tác giả
