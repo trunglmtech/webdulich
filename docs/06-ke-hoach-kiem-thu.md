@@ -113,4 +113,4 @@ Trong Tuần 7, sinh viên cập nhật bảng kết quả thực thi thực t�
 - 100% Test Case thuộc nhóm **Security (`TC-12`, `TC-15`, `TC-19`..`TC-24`, `TC-26`, `TC-27`)** phải đạt **Pass** (không cho phép tồn tại lỗi bảo mật/phân quyền).
 - 100% Test Case chức năng chính (`TC-01`..`TC-18`, `TC-25`, `TC-28`) đạt **Pass**.
 - `dotnet test` chạy xanh toàn bộ không lỗi biên dịch và không test bị skip.
-- Toàn bộ Issue lỗi phát hiện ở Lần 1 đều có PR sửa lỗi được **AGY / Opus 5.5** review và đóng Issue kèm tham chiếu commit.
+- Toàn bộ Issue lỗi phát hiện ở Lần 1 đều có PR sửa lỗi được sinh viên review theo checklist tại [docs/07-quy-trinh-lam-viec-va-review.md](07-quy-trinh-lam-viec-va-review.md) và đóng Issue kèm tham chiếu commit.
