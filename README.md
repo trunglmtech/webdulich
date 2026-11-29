@@ -132,7 +132,7 @@ webdulich/
 | 3 | [docs/03-thiet-ke-kien-truc-mvc.md](docs/03-thiet-ke-kien-truc-mvc.md) | Kiến trúc ASP.NET MVC, luồng request, xác thực/phân quyền và cơ chế bảo mật |
 | 4 | [docs/04-use-case.md](docs/04-use-case.md) | Sơ đồ Use Case tổng quát & đặc tả chi tiết từng UC (UC-01 đến UC-12) |
 | 5 | [docs/05-ke-hoach-8-tuan.md](docs/05-ke-hoach-8-tuan.md) | Kế hoạch chi tiết 8 tuần, phân công harness/model, nhánh Git, PR và deliverable |
-| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Kế hoạch kiểm thử và 24 Test Case mẫu (Positive, Negative, Security) |
+| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Kế hoạch kiểm thử và 28 Test Case mẫu (Positive, Negative, Security) |
 | 7 | [docs/07-quy-trinh-lam-viec-va-review.md](docs/07-quy-trinh-lam-viec-va-review.md) | Quy trình Issue → Branch → Commit → PR → Review bắt buộc bởi AGY (Opus 5.5) |
 
 ---

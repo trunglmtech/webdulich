@@ -77,6 +77,7 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 | **NFR-06** | **Hỗ trợ tiếng Việt Unicode** | Toàn bộ cột văn bản trong SQL Server dùng `NVARCHAR`, giao diện UTF-8, tìm kiếm và hiển thị dấu tiếng Việt chính xác. | CLO1, CLO2 |
 | **NFR-07** | **Hiệu năng cơ bản** | Trang danh sách có phân trang và dùng `AsNoTracking()` cho truy vấn chỉ đọc; thời gian phản hồi cục bộ < 500ms với dữ liệu mẫu (15–50 địa điểm). | CLO3 |
 | **NFR-08** | **Khả năng bảo trì & cài đặt** | Tổ chức rõ ràng theo MVC (Controller/View/Model/Service/Data), có EF Core Migrations + Seed Data giúp cài mới và chạy trong < 5 phút theo hướng dẫn ở `README.md`. | CLO2, CLO3, CLO4 |
+| **NFR-09** | **Chống brute-force & ghi log** | Đăng nhập sai 5 lần liên tiếp → khóa tạm 15 phút (lưu trong bộ nhớ đệm, không thêm bảng) kết hợp ASP.NET Core RateLimiter cho `POST /Account/Login`; ghi `ILogger` cho đăng nhập thất bại và thao tác Admin nhạy cảm (tạo/sửa/xóa), không log mật khẩu. | CLO1, CLO3 |
 
 ---
 
@@ -102,28 +103,44 @@ Xây dựng ứng dụng web giới thiệu các địa điểm du lịch nổi 
 ---
 
 ## 6. Ma trận truy vết (CLO ↔ Yêu cầu ↔ Use Case ↔ Test Case)
+## 6. Ma trận truy vết (CLO ↔ Yêu cầu ↔ Use Case ↔ Test Case)
+
+> Tổng số test case: **28** (`TC-01..TC-28`, cập nhật từ 24 → 28 sau review PR #1).
 
 | Chuẩn đầu ra (CLO) | Nội dung cốt lõi cần chứng minh | FR / NFR liên quan | Use Case | Test Case kiểm chứng | Tài liệu / Minh chứng |
 |---|---|---|---|---|---|
-| **CLO1** | Website giới thiệu địa điểm + quản trị; kiểm tra dữ liệu hợp lệ; chỉ Admin CRUD; bảo vệ mật khẩu; chạy tốt trên điện thoại | FR-01..FR-12; NFR-01..NFR-06 | UC-01..UC-12 | TC-01..TC-24 | `docs/01`, `docs/03`, `docs/06`, giao diện responsive thực tế |
-| **CLO2** | Mô hình MVC chuẩn; CSDL 3 bảng `Users`, `Categories`, `Places` trên SQL Server; sơ đồ Use Case, ERD; thiết kế giao diện chính | FR-01..FR-12; NFR-06, NFR-08 | UC-01..UC-12 | TC-06..TC-18 | `docs/02` (ERD), `docs/03` (MVC), `docs/04` (Use Case), Migrations SQL Server |
-| **CLO3** | Website chạy được trên máy; bảng test case đầy đủ (đăng nhập, xem, tìm kiếm, CRUD, nhập sai, truy cập trái phép); sửa lỗi sau kiểm thử; hướng dẫn cài đặt & sử dụng | NFR-01..NFR-08 | UC-01..UC-12 | TC-01..TC-24 (đầy đủ Positive, Negative, Security) | `docs/06-ke-hoach-kiem-thu.md`, `README.md`, nhật ký sửa lỗi (PR/Issue) |
-| **CLO4** | Quản lý mã nguồn bằng Git/GitHub; báo cáo hàng tuần; tự phân chia công việc theo tuần; demo + phản biện MVC, CSDL, phân quyền | NFR-01, NFR-02, NFR-08 | Toàn bộ quy trình | Lịch sử commit/PR, kết quả review & test run | `docs/05-ke-hoach-8-tuan.md`, `docs/07-quy-trinh-lam-viec-va-review.md`, GitHub PRs, Slide & Báo cáo |
+| **CLO1** | Website giới thiệu địa điểm + quản trị; dữ liệu nhập hợp lệ; chỉ Admin CRUD; mật khẩu được bảo vệ; dùng tốt trên điện thoại | FR-01..FR-12; NFR-01 (phân quyền), NFR-02 (bảo vệ mật khẩu), NFR-04 (validation), NFR-05 (responsive), NFR-06 (Unicode) | UC-01..UC-12 | Xem/tìm: TC-06..TC-11; Validation: TC-04, TC-14, TC-28; Chỉ Admin: TC-19, TC-20; Mật khẩu: TC-22; Mobile: TC-06 | `docs/01`, `docs/03`, `docs/06`, giao diện responsive thực tế |
+| **CLO2** | Mô hình MVC; CSDL 3 bảng `Users`, `Categories`, `Places` trên SQL Server; sơ đồ Use Case, ERD; giao diện trang chủ, chi tiết, tìm kiếm, quản trị | FR-01..FR-04, FR-08..FR-12; NFR-06 (Unicode), NFR-08 (bảo trì/cài đặt) | UC-01..UC-04, UC-08..UC-12 | TC-06..TC-10, TC-13, TC-16..TC-18, TC-25 | `docs/02` (ERD), `docs/03` (MVC), `docs/04` (Use Case), Migrations SQL Server |
+| **CLO3** | Cài đặt chạy được trên máy; test case cho đăng nhập, xem, tìm kiếm, thêm/sửa/xóa, dữ liệu nhập sai, truy cập trái phép; sửa lỗi sau kiểm thử; hướng dẫn cài đặt & sử dụng | NFR-01..NFR-09 | UC-01..UC-12 | Toàn bộ TC-01..TC-28. Bảo mật web: TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27 (NFR-03, NFR-09) | `docs/06-ke-hoach-kiem-thu.md`, `README.md`, nhật ký sửa lỗi (Issue/PR) |
+| **CLO4** | Git/GitHub; báo cáo hàng tuần; tự phân chia công việc theo tuần; demo + phản biện MVC, CSDL, phân quyền | NFR-01 (phân quyền), NFR-02 (mật khẩu), NFR-08 (bảo trì) | Toàn bộ (demo UC-03, UC-04, UC-06, UC-10, UC-12) | Demo: TC-01, TC-10, TC-19, TC-20, TC-22; minh chứng: lịch sử commit/PR, kết quả review & test run | `docs/05`, `docs/07`, GitHub PRs, slide & báo cáo |
 
-### Truy vết chi tiết theo từng Use Case ↔ Test Case
+### Truy vết chi tiết theo từng Use Case ↔ FR/NFR ↔ Test Case
 
-| Use Case | Test Case liên quan (xem [docs/06-ke-hoach-kiem-thu.md](06-ke-hoach-kiem-thu.md)) |
+| Use Case | FR | NFR | Test Case liên quan (xem [docs/06-ke-hoach-kiem-thu.md](06-ke-hoach-kiem-thu.md)) |
+|---|---|---|---|
+| UC-01 (Xem trang chủ) | FR-01 | NFR-05, NFR-06, NFR-07 | TC-06 (trang chủ & responsive mobile) |
+| UC-02 (Danh sách & phân trang) | FR-02 | NFR-05, NFR-07 | TC-07 (lọc loại & phân trang) |
+| UC-03 (Xem chi tiết) | FR-03 | NFR-03 (XSS) | TC-08 (chi tiết hợp lệ), TC-09 (404), TC-24 (Stored XSS hiển thị đã encode) |
+| UC-04 (Tìm kiếm) | FR-04 | NFR-03, NFR-06 | TC-10 (có kết quả), TC-11 (không kết quả), TC-12 (XSS/SQLi ô tìm kiếm) |
+| UC-05 (Đăng ký) | FR-05 | NFR-02, NFR-04 | TC-05 (hợp lệ & trùng username/email), TC-22 (hash BCrypt) |
+| UC-06 (Đăng nhập) | FR-06 | NFR-02, NFR-03, NFR-09 | TC-01, TC-02, TC-03, TC-04, TC-23 (SQLi login), TC-26 (Open Redirect & khóa tạm) |
+| UC-07 (Đăng xuất) | FR-07 | NFR-03 (CSRF) | TC-02 (đăng xuất xóa cookie) |
+| UC-08 (Dashboard Admin) | FR-08 | NFR-01 | TC-25 (số liệu đúng), TC-19 (chưa login), TC-20 (User thường) |
+| UC-09 (Quản lý Categories) | FR-09 | NFR-01, NFR-04 | TC-18 (CRUD, trùng tên, chặn xóa) |
+| UC-10 (Thêm địa điểm) | FR-10 | NFR-01, NFR-03, NFR-04 | TC-13, TC-14 (nhập sai), TC-15 (upload sai/>5MB), TC-21 (thiếu CSRF), TC-24 (XSS), TC-27 (Overposting) |
+| UC-11 (Sửa địa điểm) | FR-11 | NFR-03, NFR-04 | TC-16 (sửa hợp lệ), TC-28 (sửa dữ liệu sai không ghi đè) |
+| UC-12 (Xóa địa điểm) | FR-12 | NFR-01, NFR-03 | TC-17 (xóa thành công), TC-21 (xóa thiếu CSRF) |
+
+### Truy vết NFR ↔ Test Case
+
+| NFR | Test Case |
 |---|---|
-| UC-01 (Xem trang chủ) | TC-06 (Hiển thị trang chủ & responsive mobile) |
-| UC-02 (Danh sách & phân trang) | TC-07 (Danh sách địa điểm, lọc loại & phân trang) |
-| UC-03 (Xem chi tiết) | TC-08 (Chi tiết hợp lệ), TC-09 (ID không tồn tại → 404) |
-| UC-04 (Tìm kiếm) | TC-10 (Tìm kiếm có kết quả), TC-11 (Tìm kiếm không có kết quả), TC-12 (Tìm kiếm chuỗi XSS/SQLi) |
-| UC-05 (Đăng ký) | TC-05 (Đăng ký hợp lệ & trùng username/email) |
-| UC-06 (Đăng nhập) | TC-01 (Login Admin), TC-02 (Login User), TC-03 (Sai mật khẩu / tài khoản), TC-04 (Bỏ trống trường đăng nhập), TC-23 (SQL Injection form login) |
-| UC-07 (Đăng xuất) | TC-02 (Kiểm tra đăng xuất xóa phiên cookie) |
-| UC-08 (Dashboard Admin) | TC-19 (Chưa login vào `/Admin`), TC-20 (User thường vào `/Admin`) |
-| UC-09 (Quản lý Categories) | TC-18 (CRUD Category, trùng tên, chặn xóa khi còn địa điểm) |
-| UC-10 (Thêm địa điểm) | TC-13 (Thêm hợp lệ kèm ảnh), TC-14 (Dữ liệu nhập sai), TC-15 (Upload file sai định dạng / >5MB), TC-21 (Thiếu CSRF token) |
-| UC-11 (Sửa địa điểm) | TC-16 (Sửa địa điểm hợp lệ: giữ ảnh cũ & đổi ảnh mới) |
-| UC-12 (Xóa địa điểm) | TC-17 (Xóa địa điểm thành công), TC-21 (Xóa thiếu CSRF token) |
-| Ràng buộc bảo mật mật khẩu | TC-22 (Kiểm tra `PasswordHash` trong SQL Server dạng BCrypt `$2a$`/`$2b$`), TC-24 (Hiển thị XSS đã được encode) |
+| NFR-01 Phân quyền | TC-19, TC-20, TC-25 |
+| NFR-02 Bảo vệ mật khẩu | TC-05, TC-22 |
+| NFR-03 Chống tấn công web (CSRF/XSS/SQLi/Upload/Open Redirect/Overposting) | TC-12, TC-15, TC-21, TC-23, TC-24, TC-26, TC-27 |
+| NFR-04 Kiểm tra dữ liệu đầu vào | TC-04, TC-05, TC-14, TC-18, TC-28 |
+| NFR-05 Responsive | TC-06, TC-07 |
+| NFR-06 Unicode tiếng Việt | TC-10, TC-13 |
+| NFR-07 Hiệu năng cơ bản | TC-07 (phân trang) |
+| NFR-08 Bảo trì & cài đặt | Clean-install dry run Tuần 8 |
+| NFR-09 Chống brute-force & ghi log | TC-26 |
