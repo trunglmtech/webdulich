@@ -7,6 +7,8 @@
     var isHome = string.IsNullOrEmpty(currentArea)
         && string.Equals(currentController, "Home", StringComparison.OrdinalIgnoreCase)
         && string.Equals(currentAction, "Index", StringComparison.OrdinalIgnoreCase);
+    var isPlaces = string.IsNullOrEmpty(currentArea)
+        && string.Equals(currentController, "Places", StringComparison.OrdinalIgnoreCase);
     var isLogin = string.IsNullOrEmpty(currentArea)
         && string.Equals(currentController, "Account", StringComparison.OrdinalIgnoreCase)
         && string.Equals(currentAction, "Login", StringComparison.OrdinalIgnoreCase);
@@ -77,6 +79,19 @@
                                     <path d="M5 9.5V20a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V9.5" />
                                 </svg>
                                 <span>Trang chủ</span>
+                            </a>
+                        </li>
+                        <li class="nav-item">
+                            <a class="nav-link site-nav-link"
+                               asp-area=""
+                               asp-controller="Places"
+                               asp-action="Index"
+                               aria-current="@(isPlaces ? "page" : null)">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                                <span>Địa điểm</span>
                             </a>
                         </li>
                         @if (isAdmin)
@@ -191,6 +206,7 @@
                 <div class="col-md-5 text-md-end">
                     <nav aria-label="Liên kết chân trang" class="d-inline-flex flex-wrap gap-3">
                         <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+                        <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
                         @if (!isAuthenticated)
                         {
                             <a asp-area="" asp-controller="Account" asp-action="Login">Đăng nhập</a>
