@@ -101,6 +101,30 @@ public class DbSeederTests
         });
     }
 
+    [Fact]
+    public async Task SeedAsync_TopsUpMissingRowsWithoutDuplicatingOthers()
+    {
+        await using var context = CreateContext();
+        var hasher = new FakePasswordHashService();
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        // Simulate an admin deleting one category (and its places) and one place.
+        var removedCategory = await context.Categories.SingleAsync(c => c.Slug == "vui-choi-va-giai-tri");
+        context.Places.RemoveRange(context.Places.Where(p => p.CategoryId == removedCategory.Id));
+        context.Categories.Remove(removedCategory);
+        var removedPlace = await context.Places.SingleAsync(p => p.Slug == "hon-chong");
+        context.Places.Remove(removedPlace);
+        await context.SaveChangesAsync();
+
+        await DbSeeder.SeedAsync(context, hasher, NullLogger.Instance);
+
+        Assert.Equal(DbSeeder.SampleUserCount, await context.Users.CountAsync());
+        Assert.Equal(DbSeeder.SampleCategoryCount, await context.Categories.CountAsync());
+        Assert.Equal(DbSeeder.SamplePlaceCount, await context.Places.CountAsync());
+        Assert.True(await context.Categories.AnyAsync(c => c.Slug == "vui-choi-va-giai-tri"));
+        Assert.True(await context.Places.AnyAsync(p => p.Slug == "hon-chong"));
+    }
+
     /// <summary>
     /// Fast non-BCrypt hasher for persistence/idempotency tests so they do not pay the
     /// BCrypt work factor on every run. BCrypt itself is exercised by <see cref="SeedAsync_UsesBcryptForAdminPassword"/>.
