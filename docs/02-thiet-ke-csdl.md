@@ -155,6 +155,22 @@ Lưu toàn bộ nội dung địa điểm du lịch chính thức do `Admin` qu�
 | `100.000đ` | `30 ngày` | `DonationTotal += 100000`; `BoostUntil = max(now, BoostUntil) + 30 ngày` |
 | `200.000đ` | `60 ngày` | `DonationTotal += 200000`; `BoostUntil = max(now, BoostUntil) + 60 ngày` |
 
+### 3.4. Bất biến trạng thái (State Invariants) cho 3 cờ `OwnerType`, `ApprovalStatus`, `IsPublished`
+
+Vì `OwnerType`, `ApprovalStatus` và `IsPublished` cùng nằm trên bảng `Places`, hệ thống áp dụng **5 bất biến bắt buộc** ở cả tầng CSDL (`CHECK` liên cột) và tầng ứng dụng để ngăn tổ hợp vô nghĩa và đảm bảo bài `pending`/`rejected` không bao giờ lọt ra công khai:
+
+| Mã | Quy tắc bất biến |
+|---|---|
+| **INV-1** | `OwnerType = 'admin'` ⟹ `ApprovalStatus = 'approved'` (địa điểm chính thức của Admin không qua quy trình kiểm duyệt) |
+| **INV-2** | `ApprovalStatus = 'approved'` ⟹ `IsPublished` có thể `true` hoặc `false` (Admin có thể tạm ẩn/hiện lại bài đã duyệt) |
+| **INV-3** | `IsPublished = true` ⟹ `ApprovalStatus = 'approved'` (**KHÔNG BAO GIỜ** cho phép xuất bản bài `pending` hoặc `rejected`) |
+| **INV-4** | `OwnerType = 'tourist'` khi tạo mới ⟹ `ApprovalStatus = 'pending'` **VÀ** `IsPublished = false` |
+| **INV-5** | Bài có `ApprovalStatus = 'rejected'` ⟹ `IsPublished = false` |
+
+Hai ràng buộc `CHECK` liên cột thực thi trực tiếp `INV-1`, `INV-3`, `INV-5` tại SQL Server:
+- `CK_Places_PublishedRequiresApproved`: `CHECK (IsPublished = 0 OR ApprovalStatus = N'approved')`
+- `CK_Places_AdminAlwaysApproved`: `CHECK (OwnerType = N'tourist' OR ApprovalStatus = N'approved')`
+
 ---
 
 ## 4. Mối quan hệ, Chỉ mục & Đánh đổi thiết kế
@@ -183,14 +199,16 @@ Lưu toàn bộ nội dung địa điểm du lịch chính thức do `Admin` qu�
 | `IX_Places_Name` | `Places` | `Name` | Hỗ trợ sắp xếp và tìm kiếm theo tên địa điểm |
 | `IX_Places_Region` | `Places` | `Region` | Tối ưu lọc địa điểm theo 4 khu vực |
 | `IX_Places_ApprovalStatus` | `Places` | `ApprovalStatus` | Tối ưu truy vấn hàng đợi bài review chờ duyệt của Admin |
-| `IX_Places_BoostUntil` | `Places` | `BoostUntil` | Tối ưu truy vấn và sắp xếp ưu tiên các bài đang được đẩy (**HOT**) |
+| `IX_Places_BoostUntil` | `Places` | `BoostUntil DESC` *(Filtered: `WHERE BoostUntil IS NOT NULL`)* | Tối ưu truy vấn các bài đang được đẩy (**HOT**) theo chiều giảm dần; bỏ qua các dòng `NULL` để giảm dung lượng index và chi phí ghi |
 
-### 4.3. Đánh đổi thiết kế (Design Trade-offs) khi giữ đúng 3 bảng
-Để tuân thủ tuyệt đối ràng buộc **đúng 3 bảng** (`Users`, `Categories`, `Places`) theo yêu cầu đồ án (CLO2) mà vẫn đáp ứng 3 chức năng mở rộng, thiết kế chấp nhận các đánh đổi có chủ đích sau:
-1. **Không có bảng lịch sử giao dịch donate (`Donations`)**: CSDL chỉ lưu tổng số tiền đã xác nhận (`DonationTotal`) và mốc hết hạn đẩy bài (`BoostUntil`) trực tiếp trên `Places`. Hệ thống **không lưu lịch sử chi tiết từng lần ủng hộ** (tên từng nhà hảo tâm, thời điểm từng giao dịch). Điều này đủ cho bài toán hiển thị tổng ủng hộ và xếp hạng HOT ở phạm vi đồ án.
-2. **Hàng đợi xác nhận ủng hộ nằm trong `IMemoryCache` (mất khi restart)**: Các yêu cầu donate đang chờ Admin đối chiếu chuyển khoản được lưu trong bộ nhớ đệm `IMemoryCache` (TTL 24 giờ). Khi ứng dụng khởi động lại (restart/recycle), danh sách chờ chưa xác nhận sẽ bị xóa trống; dữ liệu các khoản đã được Admin xác nhận thì đã lưu bền vững trên `Places.DonationTotal` và `Places.BoostUntil` trong SQL Server.
-3. **Không có bảng khu vực (`Regions`) riêng**: 4 khu vực cố định của Nha Trang được ràng buộc bằng `CK_Places_Region` kết hợp enum `RegionType` trong code. Nếu tương lai cần thêm/sửa khu vực động từ giao diện quản trị sẽ cần tách bảng riêng.
-4. **Dùng chung bảng `Places` cho địa điểm chính thức và bài review khách**: Một số cột chỉ có giá trị ở bài review khách (`AuthorName`, `AuthorEmail`, `Rating`) sẽ mang giá trị `NULL` ở bài chính thức của Admin; bù lại tận dụng toàn bộ luồng xem danh sách, chi tiết, tìm kiếm, phân trang và quy ước `IsPublished = 0` ẩn bài chờ duyệt mà không làm phình schema.
+### 4.3. Đánh đổi thiết kế (Design Trade-offs) & Giới hạn của `IMemoryCache` khi giữ đúng 3 bảng
+Để tuân thủ tuyệt đối ràng buộc **đúng 3 bảng** (`Users`, `Categories`, `Places`) theo yêu cầu đồ án (CLO2) mà vẫn đáp ứng 3 chức năng mở rộng, thiết kế chấp nhận các đánh đổi có chủ đích sau (đặc biệt cho hàng đợi donate lưu trên `IMemoryCache`):
+1. **Mất danh sách chờ khi restart ứng dụng / recycle app pool**: Các yêu cầu donate chờ Admin xác nhận lưu tạm trong `IMemoryCache` (TTL 24 giờ) sẽ bị xóa sạch nếu ứng dụng khởi động lại; chỉ các khoản đã xác nhận mới lưu bền vững trên `Places.DonationTotal` và `Places.BoostUntil` trong SQL Server.
+2. **Không chạy được nhiều instance (scale-out)**: `IMemoryCache` nằm cục bộ trong bộ nhớ của một tiến trình web; nếu triển khai nhiều node sau này sẽ cần chuyển sang distributed cache (Redis) hoặc tách bảng riêng.
+3. **Không có lịch sử giao dịch, không đối soát được**: CSDL chỉ lưu tổng tích lũy `DonationTotal` và mốc `BoostUntil`, không có bảng `Donations` lưu chi tiết từng lần ủng hộ (ai chuyển, lúc nào, mã tham chiếu nào).
+4. **Không có bảo mật nghiệp vụ kế toán/tài chính (không thể hoàn tiền)**: Không tích hợp cổng thanh toán thật và không hỗ trợ quy trình hoàn tiền (refund) tự động.
+5. **Không có bảng khu vực (`Regions`) riêng**: 4 khu vực cố định của Nha Trang được ràng buộc bằng `CK_Places_Region` kết hợp enum `RegionType` trong code.
+6. **Dùng chung bảng `Places` cho địa điểm chính thức và bài review khách**: Một số cột chỉ có giá trị ở bài review khách (`AuthorName`, `AuthorEmail`, `Rating`) sẽ mang giá trị `NULL` ở bài chính thức của Admin; bù lại tận dụng toàn bộ luồng xem danh sách, chi tiết, tìm kiếm, phân trang và được bảo vệ bởi 5 bất biến `INV-1..INV-5`.
 
 ---
 
@@ -256,7 +274,11 @@ CREATE TABLE dbo.Places (
     CONSTRAINT FK_Places_Categories FOREIGN KEY (CategoryId)
         REFERENCES dbo.Categories(Id) ON DELETE NO ACTION,
     CONSTRAINT FK_Places_Users FOREIGN KEY (CreatedByUserId)
-        REFERENCES dbo.Users(Id) ON DELETE NO ACTION
+        REFERENCES dbo.Users(Id) ON DELETE NO ACTION,
+    CONSTRAINT CK_Places_PublishedRequiresApproved
+        CHECK (IsPublished = 0 OR ApprovalStatus = N'approved'),
+    CONSTRAINT CK_Places_AdminAlwaysApproved
+        CHECK (OwnerType = N'tourist' OR ApprovalStatus = N'approved')
 );
 
 CREATE INDEX IX_Places_CategoryId ON dbo.Places(CategoryId);
@@ -265,12 +287,15 @@ CREATE INDEX IX_Places_Published_Featured ON dbo.Places(IsPublished, IsFeatured,
 CREATE INDEX IX_Places_Name ON dbo.Places(Name);
 CREATE INDEX IX_Places_Region ON dbo.Places(Region);
 CREATE INDEX IX_Places_ApprovalStatus ON dbo.Places(ApprovalStatus);
-CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil);
+CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil DESC)
+    WHERE BoostUntil IS NOT NULL;
 ```
+
+> **Lý do dùng Filtered Index `DESC` cho `IX_Places_BoostUntil`**: Đa số bản ghi `Places` không được boost (`BoostUntil IS NULL`), nên điều kiện lọc `WHERE BoostUntil IS NOT NULL` giúp index rất gọn và giảm chi phí cập nhật khi thêm/sửa địa điểm thường; đồng thời sắp xếp `DESC` khớp trực tiếp thứ tự ưu tiên bài đang HOT.
 
 ### 5.1. Script DDL nâng cấp (ALTER TABLE) cho CSDL hiện có
 
-Khi nâng cấp từ schema 3 bảng ban đầu bằng EF Core Migration, 8 cột mới cùng các ràng buộc và chỉ mục được bổ sung trực tiếp trên `dbo.Places`:
+Khi nâng cấp từ schema 3 bảng ban đầu bằng EF Core Migration, 8 cột mới cùng các ràng buộc (kể cả 2 `CHECK` liên cột) và chỉ mục được bổ sung trực tiếp trên `dbo.Places`:
 
 ```sql
 ALTER TABLE dbo.Places ADD
@@ -288,12 +313,26 @@ ALTER TABLE dbo.Places ADD
     CONSTRAINT CK_Places_OwnerType CHECK (OwnerType IN (N'admin', N'tourist')),
     CONSTRAINT CK_Places_ApprovalStatus CHECK (ApprovalStatus IN (N'pending', N'approved', N'rejected')),
     CONSTRAINT CK_Places_Rating CHECK (Rating BETWEEN 1 AND 5),
-    CONSTRAINT CK_Places_DonationTotal CHECK (DonationTotal >= 0);
+    CONSTRAINT CK_Places_DonationTotal CHECK (DonationTotal >= 0),
+    CONSTRAINT CK_Places_PublishedRequiresApproved CHECK (IsPublished = 0 OR ApprovalStatus = N'approved'),
+    CONSTRAINT CK_Places_AdminAlwaysApproved CHECK (OwnerType = N'tourist' OR ApprovalStatus = N'approved');
 
 CREATE INDEX IX_Places_Region ON dbo.Places(Region);
 CREATE INDEX IX_Places_ApprovalStatus ON dbo.Places(ApprovalStatus);
-CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil);
+CREATE INDEX IX_Places_BoostUntil ON dbo.Places(BoostUntil DESC)
+    WHERE BoostUntil IS NOT NULL;
 ```
+
+### 5.2. Kế hoạch backfill `Region` cho 14 địa điểm seed hiện có
+
+Khi chạy Migration thêm cột `Region NOT NULL CONSTRAINT DF_Places_Region DEFAULT N'nha-trang'`, SQL Server sẽ tự động điền giá trị mặc định `'nha-trang'` cho toàn bộ **14 bản ghi địa điểm seed hiện có**. Để bộ lọc 4 khu vực phản ánh đúng địa lý thực tế tại Nha Trang, PR cập nhật `DbSeeder` tiếp theo sẽ backfill lại đúng `Region` cho từng địa điểm:
+
+| Khu vực (`Region`) | Nhãn hiển thị | Nhóm địa điểm seed dự kiến gán lại |
+|---|---|---|
+| `nha-trang` | **Nha Trang** *(trung tâm)* | Chùa Long Sơn, Nhà thờ Núi (Nhà thờ Đá), Chợ Đầm, Viện Hải dương học, Bãi biển Trần Phú / Quảng trường 2/4, Chợ đêm Nha Trang |
+| `bac-nha-trang` | **Bắc Nha Trang** | Tháp Bà Ponagar, Hòn Chồng, Suối khoáng nóng I-Resort, Vịnh Ninh Vân, Đảo Điệp Sơn |
+| `nam-nha-trang` | **Nam Nha Trang** | Đảo Hòn Mun, VinWonders Nha Trang (Hòn Tre), Bãi Dài |
+| `tay-nha-trang` | **Tây Nha Trang** | Các điểm sinh thái/làng nghề phía Tây (sẽ bổ sung hoặc phân bổ lại trong PR cập nhật seed để đủ dữ liệu kiểm thử cả 4 khu vực) |
 
 ---
 
