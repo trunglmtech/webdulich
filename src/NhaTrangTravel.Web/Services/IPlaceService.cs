@@ -30,4 +30,10 @@ public interface IPlaceService
     /// Lấy tối đa <paramref name="limit"/> địa điểm công khai liên quan cùng danh mục và khác <paramref name="placeId"/>.
     /// </summary>
     Task<IReadOnlyList<Place>> GetRelatedAsync(int placeId, int limit, CancellationToken ct = default);
+
+    /// <summary>
+    /// Tăng <c>ViewCount</c> thêm 1 cho địa điểm công khai (<c>IsPublished == true</c> và <c>ApprovalStatus == "approved"</c>).
+    /// Trả về <c>true</c> nếu địa điểm tồn tại và được cập nhật; ngược lại trả về <c>false</c>.
+    /// </summary>
+    Task<bool> IncrementViewCountAsync(int id, CancellationToken ct = default);
 }

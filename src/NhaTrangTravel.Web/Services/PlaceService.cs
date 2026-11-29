@@ -124,6 +124,32 @@ public sealed class PlaceService : IPlaceService
             .ToListAsync(ct);
     }
 
+    public async Task<bool> IncrementViewCountAsync(int id, CancellationToken ct = default)
+    {
+        if (_db.Database.IsRelational())
+        {
+            var affected = await _db.Places
+                .Where(p => p.Id == id && p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(p => p.ViewCount, p => p.ViewCount + 1), ct);
+            return affected > 0;
+        }
+
+        // EF Core InMemory provider không hỗ trợ ExecuteUpdateAsync nên dùng fallback an toàn cho môi trường test.
+        var place = await _db.Places
+            .FirstOrDefaultAsync(
+                p => p.Id == id && p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved,
+                ct);
+
+        if (place is null)
+        {
+            return false;
+        }
+
+        place.ViewCount += 1;
+        await _db.SaveChangesAsync(ct);
+        return true;
+    }
+
     /// <summary>
     /// Quy tắc truy vấn công khai bắt buộc (bảo toàn INV-3):
     /// chỉ trả bản ghi đã xuất bản và đã được duyệt.
