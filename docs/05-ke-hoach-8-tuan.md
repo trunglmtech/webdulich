@@ -23,18 +23,18 @@ gantt
     title Lộ trình 8 tuần - Website Du Lịch Nha Trang (ASP.NET MVC)
     dateFormat  YYYY-MM-DD
     axisFormat  Tuần %W
-    section Nền tảng & CSDL
-    Tuần 1: Tài liệu + Khởi tạo MVC + CSDL 3 bảng + Seed :w1, 2026-01-05, 7d
-    section Xác thực & Công khai
-    Tuần 2: Auth (Cookie + BCrypt) & Phân quyền Admin     :w2, after w1, 7d
-    Tuần 3: Giao diện công khai (Home, List, Detail)      :w3, after w2, 7d
-    Tuần 4: Tìm kiếm, lọc, phân trang & tối ưu Mobile     :w4, after w3, 7d
-    section Quản trị & Bảo mật
-    Tuần 5: Admin Dashboard & CRUD Categories             :w5, after w4, 7d
-    Tuần 6: Admin CRUD Places & Upload ảnh bảo mật        :w6, after w5, 7d
-    section Kiểm thử & Bảo vệ
-    Tuần 7: Kiểm thử toàn diện (TC-01..24) & Sửa lỗi      :w7, after w6, 7d
-    Tuần 8: Báo cáo, Slide, Hướng dẫn & Tập Demo/Phản biện:w8, after w7, 7d
+    section Nền tảng và CSDL
+    Tuần 1 - Tài liệu, khởi tạo MVC, CSDL 3 bảng, BCrypt, Seed :w1, 2026-01-05, 7d
+    section Xác thực và Công khai
+    Tuần 2 - Cookie Auth và phân quyền Admin :w2, after w1, 7d
+    Tuần 3 - Giao diện công khai và phân trang cơ bản :w3, after w2, 7d
+    Tuần 4 - Tìm kiếm, lọc nâng cao và tối ưu Mobile :w4, after w3, 7d
+    section Quản trị và Bảo mật
+    Tuần 5 - Admin Dashboard và CRUD Categories :w5, after w4, 7d
+    Tuần 6 - Admin CRUD Places và upload ảnh bảo mật :w6, after w5, 7d
+    section Kiểm thử và Bảo vệ
+    Tuần 7 - Kiểm thử toàn diện TC-01 đến TC-28 và sửa lỗi :w7, after w6, 7d
+    Tuần 8 - Báo cáo, slide, hướng dẫn và tập demo phản biện :w8, after w7, 7d
 ```
 
 ---
