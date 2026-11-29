@@ -58,7 +58,7 @@ public static class PlaceViewModelFactory
         string? keyword,
         int? categoryId,
         string? rawRegion,
-        IEnumerable<Category> categories,
+        IReadOnlyList<CategoryOption> categories,
         DateTime? nowUtc = null)
     {
         ArgumentNullException.ThrowIfNull(paged);
@@ -80,7 +80,7 @@ public static class PlaceViewModelFactory
             Keyword = trimmedKeyword,
             CategoryId = categoryId,
             Region = normalizedRegion,
-            Categories = ToCategoryOptions(categories),
+            Categories = categories,
             Regions = ToRegionOptions()
         };
     }
@@ -130,9 +130,8 @@ public static class PlaceViewModelFactory
 
     public static HomeIndexViewModel ToHomeViewModel(
         IEnumerable<Place> featuredPlaces,
-        IEnumerable<Category> categories,
-        IReadOnlyDictionary<string, int> regionCounts,
-        int totalPublishedPlaces,
+        IReadOnlyList<CategoryOption> categories,
+        IReadOnlyDictionary<RegionType, int> regionCounts,
         DateTime? nowUtc = null)
     {
         ArgumentNullException.ThrowIfNull(featuredPlaces);
@@ -145,16 +144,18 @@ public static class PlaceViewModelFactory
             .Select(option =>
             {
                 var copy = RegionCopy[option.Region];
-                var count = regionCounts.TryGetValue(option.Key, out var value) ? value : 0;
+                var count = regionCounts.TryGetValue(option.Region, out var value) ? value : 0;
                 return new RegionCardViewModel(option.Key, option.Label, copy.Tagline, copy.Description, count);
             })
             .ToList();
+
+        var totalPublishedPlaces = regions.Sum(r => r.PlaceCount);
 
         return new HomeIndexViewModel
         {
             FeaturedPlaces = ToCards(featuredPlaces, currentUtc),
             Regions = regions,
-            Categories = ToCategoryOptions(categories),
+            Categories = categories,
             TotalPublishedPlaces = totalPublishedPlaces
         };
     }

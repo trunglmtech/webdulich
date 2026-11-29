@@ -1,4 +1,5 @@
 using NhaTrangTravel.Web.Models;
+using NhaTrangTravel.Web.ViewModels.Places;
 
 namespace NhaTrangTravel.Web.Services;
 
@@ -36,4 +37,16 @@ public interface IPlaceService
     /// Trả về <c>true</c> nếu địa điểm tồn tại và được cập nhật; ngược lại trả về <c>false</c>.
     /// </summary>
     Task<bool> IncrementViewCountAsync(int id, CancellationToken ct = default);
+
+    /// <summary>
+    /// Lấy danh sách danh mục có ít nhất một địa điểm công khai (<c>IsPublished == true</c> và <c>ApprovalStatus == "approved"</c>),
+    /// sắp xếp theo <c>DisplayOrder</c> rồi <c>Name</c>.
+    /// </summary>
+    Task<IReadOnlyList<CategoryOption>> GetCategoryOptionsAsync(CancellationToken ct = default);
+
+    /// <summary>
+    /// Đếm số lượng địa điểm công khai (<c>IsPublished == true</c> và <c>ApprovalStatus == "approved"</c>) theo đủ 4 khu vực.
+    /// Khu vực chưa có địa điểm công khai trả về 0.
+    /// </summary>
+    Task<IReadOnlyDictionary<RegionType, int>> GetRegionCountsAsync(CancellationToken ct = default);
 }

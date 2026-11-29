@@ -1,7 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.EntityFrameworkCore;
-using NhaTrangTravel.Web.Data;
 using NhaTrangTravel.Web.Services;
 using NhaTrangTravel.Web.ViewModels.Places;
 
@@ -14,12 +12,10 @@ public class PlacesController : Controller
     private const int RelatedLimit = 3;
 
     private readonly IPlaceService _placeService;
-    private readonly ApplicationDbContext _db;
 
-    public PlacesController(IPlaceService placeService, ApplicationDbContext db)
+    public PlacesController(IPlaceService placeService)
     {
         _placeService = placeService;
-        _db = db;
     }
 
     [HttpGet("")]
@@ -40,11 +36,7 @@ public class PlacesController : Controller
         };
 
         var paged = await _placeService.GetPagedAsync(query, ct);
-        var categories = await _db.Categories
-            .AsNoTracking()
-            .OrderBy(c => c.DisplayOrder)
-            .ThenBy(c => c.Name)
-            .ToListAsync(ct);
+        var categories = await _placeService.GetCategoryOptionsAsync(ct);
 
         var viewModel = PlaceViewModelFactory.ToListViewModel(
             paged,
