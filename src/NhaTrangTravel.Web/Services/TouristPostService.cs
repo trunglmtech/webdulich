@@ -1,6 +1,8 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using NhaTrangTravel.Web.Data;
 using NhaTrangTravel.Web.Models;
 using NhaTrangTravel.Web.ViewModels.Places;
@@ -14,6 +16,7 @@ namespace NhaTrangTravel.Web.Services;
 /// </summary>
 public sealed partial class TouristPostService : ITouristPostService
 {
+    public const int MaxSlugRetryAttempts = 3;
     private const int SummaryMaxLength = 300;
     private static readonly EmailAddressAttribute EmailValidator = new();
 
@@ -21,17 +24,33 @@ public sealed partial class TouristPostService : ITouristPostService
     private readonly ISlugService _slugService;
     private readonly IFileUploadService _fileUploadService;
     private readonly ILogger<TouristPostService> _logger;
+    private readonly Func<CancellationToken, Task<int>> _saveChangesAsync;
+    private readonly Func<DbUpdateException, bool> _isSlugUniqueViolation;
 
+    [ActivatorUtilitiesConstructor]
     public TouristPostService(
         ApplicationDbContext db,
         ISlugService slugService,
         IFileUploadService fileUploadService,
         ILogger<TouristPostService> logger)
+        : this(db, slugService, fileUploadService, logger, null, null)
+    {
+    }
+
+    internal TouristPostService(
+        ApplicationDbContext db,
+        ISlugService slugService,
+        IFileUploadService fileUploadService,
+        ILogger<TouristPostService> logger,
+        Func<CancellationToken, Task<int>>? saveChangesAsync,
+        Func<DbUpdateException, bool>? isSlugUniqueViolation)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _slugService = slugService ?? throw new ArgumentNullException(nameof(slugService));
         _fileUploadService = fileUploadService ?? throw new ArgumentNullException(nameof(fileUploadService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
+        _saveChangesAsync = saveChangesAsync ?? (ct => _db.SaveChangesAsync(ct));
+        _isSlugUniqueViolation = isSlugUniqueViolation ?? IsSlugUniqueConstraintViolation;
     }
 
     public async Task<int> SubmitAsync(SubmitReviewViewModel model, string? userId, CancellationToken ct = default)
@@ -124,38 +143,111 @@ public sealed partial class TouristPostService : ITouristPostService
             imageUrl = uploadResult.RelativeUrl;
         }
 
-        var slug = await _slugService.GenerateUniquePlaceSlugAsync(title, ct);
-        var summary = BuildSummary(content);
-        var address = $"{RegionLabels.GetLabel(regionType)}, Khánh Hòa";
+        try
+        {
+            var baseSlug = _slugService.Slugify(title);
+            var initialSlug = await _slugService.GenerateUniquePlaceSlugAsync(title, ct);
+            var summary = BuildSummary(content);
+            var address = $"{RegionLabels.GetLabel(regionType)}, Khánh Hòa";
 
-        // BẮT BUỘC khởi tạo qua Place.CreateTouristReview để khóa cứng INV-4:
-        // OwnerType = "tourist", ApprovalStatus = "pending", IsPublished = false,
-        // IsFeatured = false, ViewCount = 0, DonationTotal = 0, BoostUntil = null.
-        var place = Place.CreateTouristReview(
-            name: title,
-            slug: slug,
-            summary: summary,
-            description: content,
-            address: address,
-            authorName: authorName,
-            authorEmail: authorEmail,
-            rating: rating,
-            region: regionType,
-            categoryId: categoryId,
-            createdByUserId: createdByUserId,
-            imageUrl: imageUrl);
+            // BẮT BUỘC khởi tạo qua Place.CreateTouristReview để khóa cứng INV-4:
+            // OwnerType = "tourist", ApprovalStatus = "pending", IsPublished = false,
+            // IsFeatured = false, ViewCount = 0, DonationTotal = 0, BoostUntil = null.
+            var place = Place.CreateTouristReview(
+                name: title,
+                slug: initialSlug,
+                summary: summary,
+                description: content,
+                address: address,
+                authorName: authorName,
+                authorEmail: authorEmail,
+                rating: rating,
+                region: regionType,
+                categoryId: categoryId,
+                createdByUserId: createdByUserId,
+                imageUrl: imageUrl);
 
-        _db.Places.Add(place);
-        await _db.SaveChangesAsync(ct);
+            _db.Places.Add(place);
 
-        _logger.LogInformation(
-            "Tourist review {PlaceId} created in pending status (Region={Region}, CategoryId={CategoryId}, CreatedByUserId={CreatedByUserId}).",
-            place.Id,
-            place.Region,
-            place.CategoryId,
-            place.CreatedByUserId);
+            // Chống race condition khi 2 request gửi cùng tiêu đề đồng thời vượt qua SELECT kiểm tra slug:
+            // nếu SQL Server báo trùng unique index UQ_Places_Slug (2601/2627), thử lại tối đa 3 lần với hậu tố kế tiếp.
+            await SaveWithSlugRetryAsync(place, baseSlug, ct);
 
-        return place.Id;
+            _logger.LogInformation(
+                "Tourist review {PlaceId} created in pending status (Region={Region}, CategoryId={CategoryId}, CreatedByUserId={CreatedByUserId}).",
+                place.Id,
+                place.Region,
+                place.CategoryId,
+                place.CreatedByUserId);
+
+            return place.Id;
+        }
+        catch
+        {
+            // Dọn tệp ảnh vừa lưu nếu quá trình lưu CSDL thất bại để tránh tệp rác trong wwwroot/uploads/places/.
+            if (!string.IsNullOrWhiteSpace(imageUrl))
+            {
+                _fileUploadService.TryDeleteUploadedFile(imageUrl);
+            }
+
+            throw;
+        }
+    }
+
+    private async Task SaveWithSlugRetryAsync(Place place, string baseSlug, CancellationToken ct)
+    {
+        var nextSuffix = ExtractNextSuffix(place.Slug, baseSlug);
+
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                await _saveChangesAsync(ct);
+                return;
+            }
+            catch (DbUpdateException ex) when (attempt < MaxSlugRetryAttempts && _isSlugUniqueViolation(ex))
+            {
+                var previousSlug = place.Slug;
+                place.Slug = $"{baseSlug}-{nextSuffix}";
+                nextSuffix++;
+
+                _logger.LogWarning(
+                    ex,
+                    "Slug collision on '{PreviousSlug}' (retry {Attempt}/{MaxRetries}); retrying with '{NextSlug}'.",
+                    previousSlug,
+                    attempt + 1,
+                    MaxSlugRetryAttempts,
+                    place.Slug);
+            }
+        }
+    }
+
+    internal static bool IsSlugUniqueConstraintViolation(DbUpdateException ex)
+    {
+        if (ex.InnerException is not SqlException sqlEx)
+        {
+            return false;
+        }
+
+        if (sqlEx.Number is not (2601 or 2627))
+        {
+            return false;
+        }
+
+        return sqlEx.Message.Contains("UQ_Places_Slug", StringComparison.OrdinalIgnoreCase);
+    }
+
+    private static int ExtractNextSuffix(string currentSlug, string baseSlug)
+    {
+        var prefix = baseSlug + "-";
+        if (currentSlug.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+            && int.TryParse(currentSlug[prefix.Length..], out var currentSuffix)
+            && currentSuffix >= 2)
+        {
+            return currentSuffix + 1;
+        }
+
+        return 2;
     }
 
     private async Task<int> ResolveCreatedByUserIdAsync(string? userId, CancellationToken ct)

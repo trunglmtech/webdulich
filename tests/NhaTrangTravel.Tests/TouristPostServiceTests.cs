@@ -391,4 +391,163 @@ public class TouristPostServiceTests
 
         Assert.Equal(expected, slugService.Slugify(input));
     }
+
+    [Fact]
+    public async Task SubmitAsync_ConcurrentSlugCollision_RetriesWithNextSuffixAndSucceeds()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (_, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ntt-retry-test-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+
+        try
+        {
+            var attempts = 0;
+            var slugService = new VietnameseSlugService(db);
+            var uploadService = new LocalFileUploadService(tempRoot, NullLogger<LocalFileUploadService>.Instance);
+            var service = new TouristPostService(
+                db,
+                slugService,
+                uploadService,
+                NullLogger<TouristPostService>.Instance,
+                saveChangesAsync: ct =>
+                {
+                    attempts++;
+                    if (attempts == 1)
+                    {
+                        throw new DbUpdateException("Simulated UQ_Places_Slug collision");
+                    }
+
+                    return db.SaveChangesAsync(ct);
+                },
+                isSlugUniqueViolation: _ => true);
+
+            var id = await service.SubmitAsync(CreateValidModel(beach.Id, "Bãi biển Trần Phú sáng sớm"), userId: null);
+            var saved = await db.Places.AsNoTracking().SingleAsync(p => p.Id == id);
+
+            Assert.Equal(2, attempts);
+            Assert.Equal("bai-bien-tran-phu-sang-som-2", saved.Slug);
+        }
+        finally
+        {
+            CleanupDir(tempRoot);
+        }
+    }
+
+    [Fact]
+    public async Task SubmitAsync_SlugCollisionExceedingMaxRetries_ThrowsAndCleansUpUploadedImage()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (_, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ntt-retry-fail-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+
+        try
+        {
+            var attempts = 0;
+            var slugService = new VietnameseSlugService(db);
+            var uploadService = new LocalFileUploadService(tempRoot, NullLogger<LocalFileUploadService>.Instance);
+            var service = new TouristPostService(
+                db,
+                slugService,
+                uploadService,
+                NullLogger<TouristPostService>.Instance,
+                saveChangesAsync: _ =>
+                {
+                    attempts++;
+                    throw new DbUpdateException("Simulated persistent UQ_Places_Slug collision");
+                },
+                isSlugUniqueViolation: _ => true);
+
+            var model = CreateValidModel(beach.Id, "Review trùng slug liên tiếp");
+            model.ImageFile = CreateFormFile(CreateValidJpegBytes(), "photo.jpg", "image/jpeg");
+
+            await Assert.ThrowsAsync<DbUpdateException>(() => service.SubmitAsync(model, userId: null));
+
+            // 1 lần thử ban đầu + 3 lần retry = 4 lần gọi SaveChangesAsync.
+            Assert.Equal(TouristPostService.MaxSlugRetryAttempts + 1, attempts);
+
+            // Tệp ảnh vừa lưu phải được dọn sạch, không để lại rác.
+            var uploadsDir = Path.Combine(tempRoot, "uploads", "places");
+            Assert.False(Directory.Exists(uploadsDir) && Directory.GetFiles(uploadsDir).Length > 0);
+        }
+        finally
+        {
+            CleanupDir(tempRoot);
+        }
+    }
+
+    [Fact]
+    public async Task SubmitAsync_WhenDatabaseSaveFails_DeletesUploadedImageFile()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (_, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ntt-db-fail-{Guid.NewGuid():N}");
+        Directory.CreateDirectory(tempRoot);
+
+        try
+        {
+            var slugService = new VietnameseSlugService(db);
+            var uploadService = new LocalFileUploadService(tempRoot, NullLogger<LocalFileUploadService>.Instance);
+            var service = new TouristPostService(
+                db,
+                slugService,
+                uploadService,
+                NullLogger<TouristPostService>.Instance,
+                saveChangesAsync: _ => throw new InvalidOperationException("Simulated database failure"),
+                isSlugUniqueViolation: _ => false);
+
+            var model = CreateValidModel(beach.Id, "Review gặp lỗi lưu DB");
+            model.ImageFile = CreateFormFile(CreateValidJpegBytes(), "photo.jpg", "image/jpeg");
+
+            await Assert.ThrowsAsync<InvalidOperationException>(() => service.SubmitAsync(model, userId: null));
+
+            var uploadsDir = Path.Combine(tempRoot, "uploads", "places");
+            Assert.False(Directory.Exists(uploadsDir) && Directory.GetFiles(uploadsDir).Length > 0);
+        }
+        finally
+        {
+            CleanupDir(tempRoot);
+        }
+    }
+
+    [Fact]
+    public void LocalFileUploadService_TryDeleteUploadedFile_HandlesPlacesSeedAndTraversalSafely()
+    {
+        var tempRoot = Path.Combine(Path.GetTempPath(), $"ntt-del-test-{Guid.NewGuid():N}");
+        var placesDir = Path.Combine(tempRoot, "uploads", "places");
+        var seedDir = Path.Combine(tempRoot, "uploads", "seed");
+        Directory.CreateDirectory(placesDir);
+        Directory.CreateDirectory(seedDir);
+
+        var uploadedFile = Path.Combine(placesDir, "abc123.jpg");
+        var seedFile = Path.Combine(seedDir, "vinh-nha-trang.png");
+        var outsideFile = Path.Combine(tempRoot, "outside.txt");
+        File.WriteAllText(uploadedFile, "uploaded");
+        File.WriteAllText(seedFile, "seed");
+        File.WriteAllText(outsideFile, "outside");
+
+        try
+        {
+            var uploadService = new LocalFileUploadService(tempRoot, NullLogger<LocalFileUploadService>.Instance);
+
+            // 1. Tệp trong uploads/places/ -> xóa thành công.
+            Assert.True(uploadService.TryDeleteUploadedFile("/uploads/places/abc123.jpg"));
+            Assert.False(File.Exists(uploadedFile));
+
+            // 2. Tệp trong uploads/seed/ -> bỏ qua, KHÔNG xóa.
+            Assert.False(uploadService.TryDeleteUploadedFile("/uploads/seed/vinh-nha-trang.png"));
+            Assert.True(File.Exists(seedFile));
+
+            // 3. Đường dẫn traversal ../ -> từ chối, KHÔNG xóa.
+            Assert.False(uploadService.TryDeleteUploadedFile("/uploads/places/../../outside.txt"));
+            Assert.False(uploadService.TryDeleteUploadedFile("/uploads/places/../seed/vinh-nha-trang.png"));
+            Assert.True(File.Exists(outsideFile));
+            Assert.True(File.Exists(seedFile));
+        }
+        finally
+        {
+            CleanupDir(tempRoot);
+        }
+    }
 }
