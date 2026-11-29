@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using NhaTrangTravel.Web.Data;
+using NhaTrangTravel.Web.Infrastructure;
 using NhaTrangTravel.Web.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -17,6 +18,11 @@ builder.Services.AddAuthentication();
 builder.Services.AddAuthorization();
 
 var app = builder.Build();
+
+// Sample data seeding is opt-in through SeedData:Enabled (default false), never implied by
+// the environment, so tests and production do not touch the database at startup. The step
+// logs and swallows failures: a missing database or unapplied migration never blocks startup.
+app.UseSampleDataSeeding();
 
 if (!app.Environment.IsDevelopment())
 {

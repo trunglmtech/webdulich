@@ -118,7 +118,8 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(c => c.DisplayOrder)
                 .IsRequired()
-                .HasDefaultValue(0);
+                .HasDefaultValue(0)
+                .ValueGeneratedNever();
 
             entity.Property(c => c.CreatedAt)
                 .IsRequired()
@@ -191,7 +192,8 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(p => p.IsFeatured)
                 .IsRequired()
-                .HasDefaultValue(false);
+                .HasDefaultValue(false)
+                .ValueGeneratedNever();
 
             entity.Property(p => p.IsPublished)
                 .IsRequired()
@@ -200,7 +202,8 @@ public class ApplicationDbContext : DbContext
 
             entity.Property(p => p.ViewCount)
                 .IsRequired()
-                .HasDefaultValue(0);
+                .HasDefaultValue(0)
+                .ValueGeneratedNever();
 
             entity.Property(p => p.CategoryId)
                 .IsRequired();
