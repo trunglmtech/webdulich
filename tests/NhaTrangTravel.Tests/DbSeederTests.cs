@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using NhaTrangTravel.Web.Data;
+using NhaTrangTravel.Web.Models;
 using NhaTrangTravel.Web.Services;
 
 namespace NhaTrangTravel.Tests;
@@ -98,7 +99,32 @@ public class DbSeederTests
             Assert.Contains(place.CategoryId, categoryIds);
             Assert.Equal(adminId, place.CreatedByUserId);
             Assert.True(place.IsPublished);
+            Assert.Equal(OwnerTypes.Admin, place.OwnerType);
+            Assert.Equal(ApprovalStatuses.Approved, place.ApprovalStatus);
+            Assert.Equal(0m, place.DonationTotal);
+            Assert.True(RegionLabels.TryParse(place.Region, out _));
         });
+    }
+
+    [Fact]
+    public async Task SeedAsync_AssignsGeographicRegionsAcrossAllFourAreas()
+    {
+        await using var context = CreateContext();
+
+        await DbSeeder.SeedAsync(context, new FakePasswordHashService(), NullLogger.Instance);
+
+        var regionsBySlug = await context.Places
+            .ToDictionaryAsync(p => p.Slug, p => p.Region, StringComparer.OrdinalIgnoreCase);
+
+        Assert.Equal(RegionLabels.NhaTrangKey, regionsBySlug["cho-dam"]);
+        Assert.Equal(RegionLabels.BacNhaTrangKey, regionsBySlug["hon-chong"]);
+        Assert.Equal(RegionLabels.BacNhaTrangKey, regionsBySlug["thap-ba-ponagar"]);
+        Assert.Equal(RegionLabels.NamNhaTrangKey, regionsBySlug["bai-dai-cam-ranh"]);
+        Assert.Equal(RegionLabels.NamNhaTrangKey, regionsBySlug["hon-mun"]);
+        Assert.Equal(RegionLabels.TayNhaTrangKey, regionsBySlug["thac-yang-bay"]);
+
+        var distinctRegions = regionsBySlug.Values.Distinct(StringComparer.OrdinalIgnoreCase).ToHashSet();
+        Assert.Equal(4, distinctRegions.Count);
     }
 
     [Fact]
