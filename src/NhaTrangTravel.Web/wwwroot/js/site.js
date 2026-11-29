@@ -5,25 +5,7 @@
         window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     /**
-     * 1. Focus server-rendered validation error summary on page load
-     *    so keyboard and screen-reader users hear errors immediately.
-     */
-    const initErrorSummaryFocus = () => {
-        const summary = document.querySelector("[data-error-summary]");
-        if (!summary) {
-            return;
-        }
-        const hasVisibleErrors =
-            summary.classList.contains("validation-summary-errors") ||
-            summary.dataset.errorSummary === "visible";
-
-        if (hasVisibleErrors) {
-            summary.focus({ preventScroll: prefersReducedMotion() });
-        }
-    };
-
-    /**
-     * 2. Password visibility toggle buttons (accessible, never blocks paste/password managers).
+     * 1. Password visibility toggle buttons (accessible, never blocks paste/password managers).
      */
     const initPasswordToggles = () => {
         document.querySelectorAll("[data-password-toggle]").forEach((button) => {
@@ -250,7 +232,6 @@
     };
 
     document.addEventListener("DOMContentLoaded", () => {
-        initErrorSummaryFocus();
         initPasswordToggles();
         initFormSubmitLoading();
         initPasswordStrengthMeter();
