@@ -53,10 +53,16 @@ public class AuthCookieEvents : CookieAuthenticationEvents
                 .FirstOrDefaultAsync(context.HttpContext.RequestAborted);
 
             isActive = dbStatus == true;
-            _cache.Set(cacheKey, isActive, new MemoryCacheEntryOptions
+
+            // Only cache active status (true) so a reactivated user is not locked out
+            // by a stale cached false entry for up to 60 seconds.
+            if (isActive)
             {
-                AbsoluteExpirationRelativeToNow = ActiveStatusCacheDuration
-            });
+                _cache.Set(cacheKey, true, new MemoryCacheEntryOptions
+                {
+                    AbsoluteExpirationRelativeToNow = ActiveStatusCacheDuration
+                });
+            }
         }
 
         if (!isActive)
