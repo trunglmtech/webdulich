@@ -1,23 +1,24 @@
 # 06. Kế Hoạch Kiểm Thử & Bộ Test Case Mẫu
 
-Tài liệu xác định chiến lược kiểm thử, môi trường kiểm thử và **28 Test Case chi tiết (`TC-01` đến `TC-28`)** *(cập nhật từ 24 → 28 sau review: bổ sung TC-25 Dashboard, TC-26 Open Redirect + lockout, TC-27 Overposting, TC-28 Edit validation)* phủ đầy đủ các kịch bản tích cực (**Positive**), tiêu cực (**Negative**) và bảo mật/phân quyền (**Security**) nhằm đáp ứng chuẩn đầu ra **CLO1** và **CLO3**.
+Tài liệu xác định chiến lược kiểm thử, môi trường kiểm thử và **39 Test Case chi tiết (`TC-01` đến `TC-39`)** *(gồm 28 Test Case cốt lõi CLO `TC-01..TC-28` và 11 Test Case mở rộng `TC-29..TC-39` cho khách gửi review, Admin duyệt/từ chối, donate đẩy bài HOT, lọc 4 khu vực và bất biến trạng thái)* phủ đầy đủ các kịch bản tích cực (**Positive**), tiêu cực (**Negative**) và bảo mật/phân quyền (**Security**) nhằm đáp ứng chuẩn đầu ra **CLO1** và **CLO3**.
 
 ---
 
 ## 1. Chiến lược & Phạm vi kiểm thử
 
 ### 1.1. Các cấp độ kiểm thử áp dụng
-1. **Kiểm thử đơn vị (Unit Test – xUnit)**: Kiểm tra logic nghiệp vụ cốt lõi không phụ thuộc UI (`BcryptPasswordHashService`, `VietnameseSlugService`, `LocalFileUploadService`, `PlaceService`, `CategoryService`).
-2. **Kiểm thử tích hợp (Integration Test – `WebApplicationFactory`)**: Kiểm tra HTTP status code của phân quyền (`/Admin` trả 302 khi chưa login, 403 khi là `User`), kiểm tra Anti-Forgery Token và truy vấn EF Core.
-3. **Kiểm thử hệ thống thủ công (Manual End-to-End & Responsive Test)**: Thực thi trực tiếp toàn bộ 28 Test Case trên trình duyệt Desktop (`1366x768`) và Mobile viewport (`375x667`).
+1. **Kiểm thử đơn vị (Unit Test – xUnit)**: Kiểm tra logic nghiệp vụ cốt lõi không phụ thuộc UI (`BcryptPasswordHashService`, `VietnameseSlugService`, `LocalFileUploadService`, `PlaceService`, `CategoryService`, `TouristPostService`, `DonationService`, `RegionLabels`).
+2. **Kiểm thử tích hợp (Integration Test – `WebApplicationFactory`)**: Kiểm tra HTTP status code của phân quyền (`/Admin` trả 302 khi chưa login, 403 khi là `User`), kiểm tra Anti-Forgery Token, rate limit (`429`) cho đăng nhập/gửi review/donate và truy vấn EF Core.
+3. **Kiểm thử hệ thống thủ công (Manual End-to-End & Responsive Test)**: Thực thi trực tiếp toàn bộ **39 Test Case** trên trình duyệt Desktop (`1366x768`) và Mobile viewport (`375x667`).
 
 ### 1.2. Môi trường & Dữ liệu kiểm thử chuẩn
 - **Ứng dụng**: ASP.NET Core 8.0 MVC chạy cục bộ (`https://localhost:<port>`).
-- **CSDL**: SQL Server LocalDB/Express đã chạy Migration và Seed Data:
+- **CSDL**: SQL Server LocalDB/Express đã chạy Migration (vẫn đúng **3 bảng** `Users`, `Categories`, `Places` kèm 8 cột mở rộng trên `Places`) và Seed Data:
   - Tài khoản Admin: `admin` / mật khẩu mẫu đã cấu hình khi seed (`Role = Admin`, `IsActive = 1`).
   - Tài khoản User thường: `user01` / mật khẩu mẫu (`Role = User`, `IsActive = 1`).
   - Tài khoản bị khóa (tạo cho test): `lockeduser` (`Role = User`, `IsActive = 0`).
-  - Tối thiểu 5 danh mục (`Categories`) và 12 địa điểm (`Places`), trong đó có ít nhất 1 danh mục trống (chưa có địa điểm) để test xóa danh mục.
+  - Tối thiểu 5 danh mục (`Categories`) và 12 địa điểm (`Places`) phân bổ đủ cả 4 khu vực (`nha-trang`, `bac-nha-trang`, `nam-nha-trang`, `tay-nha-trang`), trong đó có ít nhất 1 danh mục trống (chưa có địa điểm) để test xóa danh mục.
+  - Bảng mức ủng hộ mô phỏng: `30.000đ` = 7 ngày, `50.000đ` = 15 ngày, `100.000đ` = 30 ngày, `200.000đ` = 60 ngày.
 - **Tệp ảnh chuẩn bị sẵn**:
   - `valid-ponagar.jpg` (ảnh JPEG hợp lệ, ~500KB).
   - `valid-honmun.png` (ảnh PNG hợp lệ, ~800KB).
@@ -26,7 +27,7 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 
 ---
 
-## 2. Bảng Test Case chi tiết (`TC-01` .. `TC-28`)
+## 2. Bảng Test Case chi tiết (`TC-01` .. `TC-39`)
 
 ### Nhóm A: Đăng nhập, Đăng ký & Đăng xuất
 
@@ -44,7 +45,7 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 
 | ID | Mô tả Test Case | Loại | Các bước thực hiện | Dữ liệu đầu vào | Kết quả mong đợi |
 |---|---|---|---|---|---|
-| **TC-06** | Xem trang chủ trên Desktop & Mobile responsive | Positive | 1. Mở `/` trên trình duyệt Desktop (`1366px`).<br>2. Mở DevTools chuyển sang iPhone SE (`375x667`).<br>3. Kiểm tra menu hamburger, thẻ địa điểm và cuộn trang. | Không có | Hiển thị đầy đủ banner, danh mục, tối đa 6 địa điểm nổi bật (`IsFeatured = true`, `IsPublished = true`). Trên `375px`: thẻ xếp 1 cột gọn gàng, không vỡ layout, không có thanh cuộn ngang. |
+| **TC-06** | Xem trang chủ trên Desktop & Mobile responsive (đúng thứ tự ưu tiên HOT → Featured → Mới nhất) | Positive | 1. Đảm bảo có cả bài review đang boost (`BoostUntil > now`, `IsFeatured = false`) và địa điểm `IsFeatured = true` (đều `IsPublished = true`, `ApprovalStatus = 'approved'`).<br>2. Mở `/` trên trình duyệt Desktop (`1366px`).<br>3. Mở DevTools chuyển sang iPhone SE (`375x667`), kiểm tra menu hamburger, thẻ địa điểm và cuộn trang. | Dữ liệu gồm bài đang boost, bài `IsFeatured = true` và bài thường mới nhất | Hiển thị đầy đủ banner, danh mục và danh sách địa điểm nổi bật gồm **cả bài đang boost lẫn địa điểm `IsFeatured = true`** theo đúng thứ tự ưu tiên: (a) bài đang boost (`BoostUntil > now`), (b) `IsFeatured = true`, (c) mới nhất (`CreatedAt DESC`, `Id DESC`). Trên `375px`: thẻ xếp 1 cột gọn gàng, không vỡ layout, không có thanh cuộn ngang. |
 | **TC-07** | Xem danh sách địa điểm, lọc theo loại và phân trang | Positive | 1. Mở `/Places`.<br>2. Nhấn chuyển sang trang 2.<br>3. Chọn lọc theo danh mục *Biển & Đảo*. | `page = 2`<br>`categoryId = 1` (*Biển & Đảo*) | Hiển thị đúng số lượng mục/trang (chỉ gồm địa điểm `IsPublished = true`); khi lọc chỉ hiển thị địa điểm thuộc *Biển & Đảo*; thanh phân trang hiển thị đúng trạng thái trang hiện tại. |
 | **TC-08** | Xem chi tiết địa điểm hợp lệ | Positive | 1. Từ `/Places`, nhấn **Xem chi tiết** một địa điểm (vd: *Tháp Bà Ponagar*).<br>2. Ghi nhận `ViewCount` trước và sau khi tải lại trang. | `id` hợp lệ của địa điểm đang `IsPublished = true` | Hiển thị đầy đủ tên, loại địa điểm, ảnh, địa chỉ, giờ mở cửa, giá vé, mô tả chi tiết và tối đa 3 địa điểm cùng loại. `ViewCount` tăng thêm 1. |
 | **TC-09** | Truy cập chi tiết địa điểm không tồn tại hoặc chưa xuất bản | Negative | 1. Nhập trực tiếp URL `/Places/Details/999999`.<br>2. Nhập URL chi tiết của 1 địa điểm có `IsPublished = false`. | `id = 999999`, `id = <draftId>` | Trả về HTTP `404 Not Found` kèm trang thông báo thân thiện và nút quay lại danh sách, không hiển thị màn hình lỗi exception. |
@@ -98,19 +99,50 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 
 ---
 
+### Nhóm G: Chức năng mở rộng — Khách gửi review, Donate đẩy bài, 4 Khu vực & Bất biến trạng thái (`TC-29` .. `TC-39`)
+
+| ID | Mô tả Test Case | Loại | Các bước thực hiện | Dữ liệu đầu vào | Kết quả mong đợi |
+|---|---|---|---|---|---|
+| **TC-29** | Khách gửi bài review hợp lệ (không cần đăng nhập) | Positive | 1. Mở trình duyệt ẩn danh (chưa đăng nhập), vào `/Reviews/Create`.<br>2. Nhập đầy đủ tiêu đề, danh mục, chọn khu vực `bac-nha-trang`, mô tả ngắn, nội dung chi tiết, địa chỉ, chọn `Rating = 5`, nhập `AuthorName` và `AuthorEmail`, nhấn **Gửi bài review**.<br>3. Kiểm tra trang chủ `/`, trang `/Places` và bảng `dbo.Places` trong SQL Server. | `Name`: `"Trải nghiệm lặn ngắm san hô Hòn Mun"`, `Region`: `"bac-nha-trang"`, `Rating`: `5`, `AuthorName`: `"Nguyễn Văn An"` | Tạo bản ghi mới trong `Places` với `OwnerType = 'tourist'`, `ApprovalStatus = 'pending'`, `IsPublished = 0`; hiển thị thông báo đã tiếp nhận chờ duyệt; bài viết **KHÔNG** hiển thị trên trang chủ hay `/Places`. |
+| **TC-30** | Khách gửi bài thiếu trường bắt buộc hoặc `Rating` ngoài khoảng 1–5 | Negative | 1. Mở `/Reviews/Create`.<br>2. Lần lượt thử: để trống `Name`/`Description`/`AuthorName`; gửi `Rating = 0` và `Rating = 6`; gửi `AuthorEmail = "khong-hop-le"`.<br>3. Nhấn **Gửi bài review**. | Dữ liệu thiếu trường bắt buộc; `Rating = 0` / `6`; email sai định dạng | Hệ thống chặn lưu xuống CSDL, trả lại form kèm thông báo lỗi validation tiếng Việt rõ ràng ở từng trường, không phát sinh ngoại lệ SQL `CK_Places_Rating`. |
+| **TC-31** | Khách gửi bài review chứa payload XSS trong nội dung | Security | 1. Mở `/Reviews/Create`, gửi bài hợp lệ nhưng chèn `<script>alert('xss-review')</script>` vào `Description` và `AuthorName`.<br>2. Đăng nhập `admin`, mở `/Admin/TouristPosts` xem bài chờ duyệt rồi duyệt bài.<br>3. Mở trang chi tiết công khai của bài vừa duyệt. | `Description`: `"Biển rất đẹp <script>alert('xss-review')</script>"` | Toàn bộ thẻ `<script>` bị Razor HTML-encode thành văn bản thuần ở cả màn hình duyệt của Admin lẫn trang công khai, không thực thi JavaScript (`alert` không xuất hiện). |
+| **TC-32** | Chống spam gửi bài review quá giới hạn | Security / Negative | 1. Từ cùng một địa chỉ IP, gửi liên tiếp bài review hợp lệ vượt ngưỡng cho phép (ví dụ quá 5 bài/IP/giờ theo policy `"tourist-post"` hoặc vượt giới hạn ngày trong `IMemoryCache`).<br>2. Quan sát phản hồi ở lần gửi vượt ngưỡng. | Gửi liên tiếp ≥ 6 request `POST /Reviews/Create` từ cùng IP | Request vượt ngưỡng bị chặn với HTTP `429 Too Many Requests` hoặc thông báo đã đạt giới hạn gửi bài; không tạo thêm bản ghi trong `Places`; sự kiện được ghi log `Warning`. |
+| **TC-33** | Admin duyệt bài review của khách | Positive | 1. Đăng nhập `admin`, mở `/Admin/TouristPosts`.<br>2. Tìm bài review đang `pending` tạo ở TC-29 và nhấn **Duyệt bài** (POST + CSRF token).<br>3. Mở trang công khai `/Places` và trang chi tiết bài đó. | `id` bài review ở trạng thái `pending` | Bản ghi cập nhật `ApprovalStatus = 'approved'`, `IsPublished = 1`, `UpdatedAt` có giá trị; bài review hiển thị công khai ngay trên `/Places` và xem được chi tiết kèm tên tác giả & điểm sao. |
+| **TC-34** | Admin từ chối bài review của khách | Positive / Negative | 1. Tạo 1 bài review khách mới ở trạng thái `pending`.<br>2. Đăng nhập `admin`, mở `/Admin/TouristPosts`, nhấn **Từ chối**.<br>3. Kiểm tra trang công khai `/Places` và truy cập trực tiếp `/Places/Details/{id}`. | `id` bài review ở trạng thái `pending` | Bản ghi cập nhật `ApprovalStatus = 'rejected'`, `IsPublished = 0`; bài viết vẫn ẩn hoàn toàn trên danh sách công khai và truy cập trực tiếp trả HTTP `404 Not Found`. |
+| **TC-35** | Khách gửi yêu cầu ủng hộ (donate) mức `50.000đ` | Positive | 1. Mở trang chi tiết một bài review đang công khai (`IsPublished = 1`).<br>2. Nhấn **Ủng hộ**, chọn mức `50.000đ` (15 ngày), nhập tên người ủng hộ và gửi.<br>3. Đăng nhập `admin`, mở `/Admin/Donations`. | `placeId` công khai, `Amount = 50000`, `DonorName = "Trần Minh"` | Hệ thống hiển thị trang hướng dẫn chuyển khoản mô phỏng kèm mã tham chiếu duy nhất; yêu cầu xuất hiện đúng thông tin trong danh sách chờ xác nhận của Admin (`/Admin/Donations`, đọc từ `IMemoryCache`); `DonationTotal` và `BoostUntil` trong SQL Server chưa đổi trước khi xác nhận. |
+| **TC-36** | Admin xác nhận yêu cầu ủng hộ `50.000đ` | Positive | 1. Tại `/Admin/Donations`, nhấn **Xác nhận đã nhận tiền** cho yêu cầu `50.000đ` tạo ở TC-35.<br>2. Kiểm tra `DonationTotal` và `BoostUntil` trong `dbo.Places`.<br>3. Tạo thêm 1 yêu cầu `30.000đ` (7 ngày) cho cùng bài đó và xác nhận tiếp để kiểm tra cộng dồn. | Yêu cầu chờ `50.000đ` (15 ngày), tiếp theo `30.000đ` (7 ngày) | Sau lần 1: `DonationTotal` tăng thêm `50.000`, `BoostUntil = now + 15 ngày`, yêu cầu biến mất khỏi danh sách chờ. Sau lần 2 (khi đang còn hạn): `DonationTotal` tăng thêm `30.000` (tổng `+80.000`), `BoostUntil` cộng nối tiếp thêm 7 ngày (`max(now, BoostUntil) + 7 ngày`). |
+| **TC-37** | Thứ tự ưu tiên bài đang boost (**HOT**) và khi hết hạn boost | Positive | 1. Sau TC-36, mở trang chủ `/` và trang danh sách `/Places`.<br>2. Kiểm tra vị trí bài vừa được boost và nhãn hiển thị.<br>3. Cập nhật `BoostUntil` về thời điểm quá khứ (`DATEADD(DAY, -1, SYSUTCDATETIME())`) trong môi trường test rồi tải lại trang. | Bài có `BoostUntil > now` so với bài có `BoostUntil < now` | Khi `BoostUntil > now`: bài hiển thị ở đầu danh sách và có badge **HOT**. Khi hết hạn (`BoostUntil <= now`): badge **HOT** biến mất và bài tự quay về vị trí sắp xếp thông thường (`IsFeatured`, `CreatedAt DESC`). |
+| **TC-38** | Lọc danh sách theo 4 khu vực và fallback khi khu vực không hợp lệ | Positive / Negative | 1. Lần lượt truy cập `/Places?region=nha-trang`, `bac-nha-trang`, `nam-nha-trang`, `tay-nha-trang`.<br>2. Truy cập `/Places?region=khong-ton-tai`. | 4 khóa khu vực hợp lệ và 1 chuỗi không hợp lệ (`khong-ton-tai`) | (1) Mỗi khu vực trả về chính xác các địa điểm công khai có `Region` tương ứng và hiển thị đúng nhãn tiếng Việt.<br>(2) Với `region=khong-ton-tai`: không phát sinh lỗi 400/500, hệ thống tự fallback hiển thị danh sách tất cả khu vực. |
+| **TC-39** | Kiểm tra bất biến trạng thái (`INV-1..INV-5`) & `CHECK` liên cột | Security / Negative | 1. Mở `/Admin/Places/Edit/{id}` của một bài review đang `ApprovalStatus = 'pending'`, thử bật `IsPublished = true` và lưu.<br>2. Thử chạy SQL trực tiếp `UPDATE dbo.Places SET IsPublished = 1 WHERE ApprovalStatus = N'pending'` (hoặc `N'rejected'`).<br>3. Kiểm tra một bài có `ApprovalStatus = 'rejected'` trên `/`, `/Places`, tìm kiếm `/Places?keyword=...` và `/Places/Details/{id}`. | Bài `pending` và bài `rejected` trong `dbo.Places` | (1) `/Admin/Places/Edit` không cho phép tự xuất bản bài `pending` (phải qua action Duyệt `UC-14`).<br>(2) SQL Server từ chối câu lệnh `UPDATE` với lỗi vi phạm ràng buộc `CK_Places_PublishedRequiresApproved`.<br>(3) Bài `rejected` không xuất hiện ở bất kỳ trang công khai nào (chi tiết trả HTTP `404`). |
+
+---
+
 ## 3. Mẫu nhật ký thực thi & theo dõi sửa lỗi (dùng ở Tuần 7 – CLO3)
 
 Trong Tuần 7, sinh viên cập nhật bảng kết quả thực thi thực tế và lưu bằng chứng các lỗi đã khắc phục:
 
 ### 3.1. Bảng tổng hợp kết quả chạy Test
+
+| Nhóm Test Case | Phạm vi | Số lượng |
+|---|---|---|
+| Nhóm A (`TC-01..TC-05`) | Đăng nhập, Đăng ký & Đăng xuất | 5 |
+| Nhóm B (`TC-06..TC-09`) | Trang chủ, danh sách, chi tiết công khai | 4 |
+| Nhóm C (`TC-10..TC-12`) | Tìm kiếm & bảo mật ô tìm kiếm | 3 |
+| Nhóm D (`TC-13..TC-18`) | Quản trị CRUD Places & Categories | 6 |
+| Nhóm E (`TC-19..TC-24`, `TC-26`, `TC-27`) | Phân quyền & Bảo mật nâng cao | 8 |
+| Nhóm F (`TC-25`, `TC-28`) | Quản trị bổ sung (Dashboard & Edit validation) | 2 |
+| Nhóm G (`TC-29..TC-39`) | Mở rộng: Review khách, Donate đẩy bài HOT, 4 Khu vực & Bất biến trạng thái | 11 |
+| **Tổng cộng** | **Toàn bộ hệ thống (`TC-01`..`TC-39`)** | **39** |
+
 | ID | Trạng thái Lần 1 | Mã Bug Issue (nếu Fail) | Trạng thái sau sửa (Lần 2) | Ghi chú / Minh chứng |
 |---|---|---|---|---|
 | TC-01 | *(Chờ chạy Tuần 2/7)* | — | — | — |
 | ... | ... | ... | ... | ... |
 | TC-28 | *(Chờ chạy Tuần 7)* | — | — | — |
+| TC-29..TC-39 | *(Chờ chạy sau khi triển khai 3 chức năng mở rộng)* | — | — | — |
 
 ### 3.2. Tiêu chí nghiệm thu kiểm thử (Exit Criteria)
-- 100% Test Case thuộc nhóm **Security (`TC-12`, `TC-15`, `TC-19`..`TC-24`, `TC-26`, `TC-27`)** phải đạt **Pass** (không cho phép tồn tại lỗi bảo mật/phân quyền).
-- 100% Test Case chức năng chính (`TC-01`..`TC-18`, `TC-25`, `TC-28`) đạt **Pass**.
+- 100% Test Case thuộc nhóm **Security (`TC-12`, `TC-15`, `TC-19`..`TC-24`, `TC-26`, `TC-27`, `TC-31`, `TC-32`, `TC-39`)** phải đạt **Pass** (không cho phép tồn tại lỗi bảo mật, phân quyền, XSS, spam hay vi phạm bất biến trạng thái).
+- 100% Test Case chức năng chính và chức năng mở rộng (**39/39** Test Case: `TC-01`..`TC-39`) đạt **Pass**.
 - `dotnet test` chạy xanh toàn bộ không lỗi biên dịch và không test bị skip.
 - Toàn bộ Issue lỗi phát hiện ở Lần 1 đều có PR sửa lỗi được sinh viên review theo checklist tại [docs/07-quy-trinh-lam-viec-va-review.md](07-quy-trinh-lam-viec-va-review.md) và đóng Issue kèm tham chiếu commit.
