@@ -1,6 +1,16 @@
+using Microsoft.EntityFrameworkCore;
+using NhaTrangTravel.Web.Data;
+using NhaTrangTravel.Web.Services;
+
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddControllersWithViews();
+
+builder.Services.AddDbContext<ApplicationDbContext>(options =>
+    options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// TODO (PR #4): DbSeeder will use IPasswordHashService to hash sample account passwords.
+builder.Services.AddScoped<IPasswordHashService, BcryptPasswordHashService>();
 
 // TODO (PR #5): Configure Cookie Authentication scheme and authorization policies.
 builder.Services.AddAuthentication();
