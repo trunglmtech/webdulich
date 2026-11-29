@@ -1,28 +1,182 @@
+@using NhaTrangTravel.Web.Services
+@{
+    var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
+    var isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
+
+    var fullNameClaim = User.FindFirst(AuthClaimsFactory.FullNameClaimType)?.Value;
+    var displayName = !string.IsNullOrWhiteSpace(fullNameClaim)
+        ? fullNameClaim
+        : (User.Identity?.Name ?? "Quản trị viên");
+}
 <!DOCTYPE html>
 <html lang="vi">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>@ViewData["Title"] - Quản trị Nha Trang Travel</title>
+    <link rel="stylesheet" href="~/lib/bootstrap/css/bootstrap.min.css" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/site.css" asp-append-version="true" />
+    @await RenderSectionAsync("Styles", required: false)
 </head>
-<body>
-    <header class="site-header">
-        <nav class="site-nav container">
-            <a class="site-brand" asp-area="" asp-controller="Home" asp-action="Index">Nha Trang Travel — Admin</a>
-        </nav>
-    </header>
+<body class="admin-body">
+    <a class="skip-link" href="#admin-main-content">Bỏ qua nội dung</a>
 
-    <main class="site-main container" role="main">
-        @RenderBody()
-    </main>
+    <div class="admin-shell">
+        <aside id="adminSidebar"
+               class="offcanvas-lg offcanvas-start admin-sidebar"
+               tabindex="-1"
+               aria-labelledby="adminSidebarLabel">
+            <div class="admin-sidebar-header">
+                <a id="adminSidebarLabel"
+                   class="admin-brand"
+                   asp-area="Admin"
+                   asp-controller="Dashboard"
+                   asp-action="Index">
+                    <span class="site-brand-mark" aria-hidden="true">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M2 16c2.2-2.2 4.4-2.2 6.6 0s4.4 2.2 6.6 0 4.4-2.2 6.8 0" />
+                            <circle cx="12" cy="8" r="3.5" />
+                        </svg>
+                    </span>
+                    <span>Nha Trang Admin</span>
+                </a>
 
-    <footer class="site-footer">
-        <div class="container">
-            Khu vực quản trị — Nha Trang Travel
+                <button type="button"
+                        class="btn btn-sm d-lg-none text-white border border-light border-opacity-25"
+                        data-bs-dismiss="offcanvas"
+                        data-bs-target="#adminSidebar"
+                        aria-label="Đóng thanh điều hướng quản trị">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="18" y1="6" x2="6" y2="18" />
+                        <line x1="6" y1="6" x2="18" y2="18" />
+                    </svg>
+                </button>
+            </div>
+
+            <nav class="flex-grow-1 py-2" aria-label="Điều hướng quản trị">
+                <div class="admin-nav-section-label">Tổng quan</div>
+                <ul class="admin-nav-list">
+                    <li>
+                        <a class="admin-nav-link"
+                           asp-area="Admin"
+                           asp-controller="Dashboard"
+                           asp-action="Index"
+                           aria-current="@(isDashboard ? "page" : null)">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="9" rx="1" />
+                                    <rect x="14" y="3" width="7" height="5" rx="1" />
+                                    <rect x="14" y="12" width="7" height="9" rx="1" />
+                                    <rect x="3" y="16" width="7" height="5" rx="1" />
+                                </svg>
+                                <span>Dashboard</span>
+                            </span>
+                        </a>
+                    </li>
+                </ul>
+
+                <div class="admin-nav-section-label">Quản lý nội dung</div>
+                <ul class="admin-nav-list">
+                    <li>
+                        <span class="admin-nav-link is-placeholder" aria-disabled="true">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                                <span>Địa điểm</span>
+                            </span>
+                            <span class="admin-nav-badge">PR sau</span>
+                        </span>
+                    </li>
+                    <li>
+                        <span class="admin-nav-link is-placeholder" aria-disabled="true">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="3" width="7" height="7" rx="1" />
+                                    <rect x="14" y="14" width="7" height="7" rx="1" />
+                                    <rect x="3" y="14" width="7" height="7" rx="1" />
+                                </svg>
+                                <span>Danh mục</span>
+                            </span>
+                            <span class="admin-nav-badge">PR sau</span>
+                        </span>
+                    </li>
+                </ul>
+            </nav>
+
+            <div class="admin-sidebar-footer">
+                <a class="admin-nav-link" asp-area="" asp-controller="Home" asp-action="Index">
+                    <span class="d-inline-flex align-items-center gap-2">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="15 18 9 12 15 6" />
+                        </svg>
+                        <span>Về trang du khách</span>
+                    </span>
+                </a>
+            </div>
+        </aside>
+
+        <div class="admin-content-col">
+            <header class="admin-topbar">
+                <div class="d-flex align-items-center gap-3 min-w-0">
+                    <button type="button"
+                            class="navbar-toggler-ocean d-lg-none"
+                            data-bs-toggle="offcanvas"
+                            data-bs-target="#adminSidebar"
+                            aria-controls="adminSidebar"
+                            aria-label="Mở thanh điều hướng quản trị">
+                        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="4" y1="6" x2="20" y2="6" />
+                            <line x1="4" y1="12" x2="20" y2="12" />
+                            <line x1="4" y1="18" x2="20" y2="18" />
+                        </svg>
+                    </button>
+                    <div class="min-w-0">
+                        <div class="small fw-semibold text-muted-token">Khu vực quản trị</div>
+                        <div class="fw-bold text-truncate">@ViewData["Title"]</div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="nav-user-pill" title="@displayName">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                        </svg>
+                        <span class="nav-user-name">@displayName</span>
+                    </span>
+
+                    <form asp-area=""
+                          asp-controller="Account"
+                          asp-action="Logout"
+                          method="post"
+                          asp-antiforgery="false"
+                          class="d-inline">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-outline-ocean btn-sm">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4" />
+                                <polyline points="16 17 21 12 16 7" />
+                                <line x1="21" y1="12" x2="9" y2="12" />
+                            </svg>
+                            <span>Đăng xuất</span>
+                        </button>
+                    </form>
+                </div>
+            </header>
+
+            <main id="admin-main-content" class="admin-main" role="main" tabindex="-1">
+                @RenderBody()
+            </main>
+
+            <footer class="admin-footer">
+                &copy; @DateTime.UtcNow.Year Khu vực quản trị &mdash; Nha Trang Travel
+            </footer>
         </div>
-    </footer>
+    </div>
 
+    <script src="~/lib/bootstrap/js/bootstrap.bundle.min.js" asp-append-version="true"></script>
     <script src="~/js/site.js" asp-append-version="true"></script>
     @await RenderSectionAsync("Scripts", required: false)
 </body>
