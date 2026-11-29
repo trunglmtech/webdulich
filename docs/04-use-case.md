@@ -8,48 +8,63 @@ Tài liệu mô tả toàn bộ **12 Use Case (`UC-01` đến `UC-12`)** của h
 
 ```mermaid
 flowchart LR
-    Guest(["Khách truy cập\n(Guest)"])
-    User(["Người dùng thường\n(User)"])
-    Admin(["Quản trị viên\n(Admin)"])
+    Guest(["Khách truy cập (Guest)"])
+    User(["Người dùng thường (User)"])
+    Admin(["Quản trị viên (Admin)"])
 
-    subgraph Public["Phân hệ Công khai (Public)"]
-        UC01(("UC-01: Xem trang chủ\n& địa điểm nổi bật"))
-        UC02(("UC-02: Xem danh sách\n& lọc theo loại"))
-        UC03(("UC-03: Xem chi tiết\nđịa điểm"))
-        UC04(("UC-04: Tìm kiếm\nđịa điểm"))
+    subgraph Public["Phân hệ Công khai"]
+        UC01(("UC-01 Xem trang chủ"))
+        UC02(("UC-02 Xem danh sách và lọc"))
+        UC03(("UC-03 Xem chi tiết"))
+        UC04(("UC-04 Tìm kiếm"))
     end
 
-    subgraph Auth["Phân hệ Tài khoản (Account)"]
-        UC05(("UC-05: Đăng ký\ntài khoản"))
-        UC06(("UC-06: Đăng nhập"))
-        UC07(("UC-07: Đăng xuất"))
+    subgraph Auth["Phân hệ Tài khoản"]
+        UC05(("UC-05 Đăng ký"))
+        UC06(("UC-06 Đăng nhập"))
+        UC07(("UC-07 Đăng xuất"))
     end
 
-    subgraph AdminArea["Phân hệ Quản trị (/Admin - Chỉ Admin)"]
-        UC08(("UC-08: Xem Dashboard\nthống kê"))
-        UC09(("UC-09: Quản lý\ndanh mục (CRUD)"))
-        UC10(("UC-10: Thêm địa điểm\n& upload ảnh"))
-        UC11(("UC-11: Sửa địa điểm"))
-        UC12(("UC-12: Xóa địa điểm"))
+    subgraph AdminArea["Phân hệ Quản trị /Admin"]
+        UC08(("UC-08 Xem Dashboard"))
+        UC09(("UC-09 Quản lý danh mục"))
+        UC10(("UC-10 Thêm địa điểm"))
+        UC11(("UC-11 Sửa địa điểm"))
+        UC12(("UC-12 Xóa địa điểm"))
+        INC1(("Kiểm tra quyền Admin"))
+        INC2(("Upload và kiểm tra ảnh"))
     end
 
-    Guest --> UC01
-    Guest --> UC02
-    Guest --> UC03
-    Guest --> UC04
-    Guest --> UC05
-    Guest --> UC06
+    %% Association: đường liền, không mũi tên
+    Guest --- UC01
+    Guest --- UC02
+    Guest --- UC03
+    Guest --- UC04
+    Guest --- UC05
+    Guest --- UC06
+    User --- UC07
+    Admin --- UC08
+    Admin --- UC09
+    Admin --- UC10
+    Admin --- UC11
+    Admin --- UC12
 
-    User -.->|Kế thừa quyền xem| Guest
-    User --> UC07
+    %% Generalization giữa actor: con trỏ về cha (tam giác rỗng trong UML)
+    User ==>|"generalization"| Guest
+    Admin ==>|"generalization"| User
 
-    Admin -.->|Kế thừa quyền xem & đăng xuất| User
-    Admin --> UC08
-    Admin --> UC09
-    Admin --> UC10
-    Admin --> UC11
-    Admin --> UC12
+    %% Include / Extend: nét đứt, có stereotype
+    UC08 -.->|"«include»"| INC1
+    UC09 -.->|"«include»"| INC1
+    UC10 -.->|"«include»"| INC1
+    UC11 -.->|"«include»"| INC1
+    UC12 -.->|"«include»"| INC1
+    UC10 -.->|"«include»"| INC2
+    INC2 -.->|"«extend» khi đổi ảnh"| UC11
+    UC04 -.->|"«extend» khi nhập từ khóa"| UC02
 ```
+
+> **Quy ước UML áp dụng (review N4)**: Association giữa actor và use case là **đường liền không mũi tên** (`---`). Generalization giữa actor vẽ bằng **mũi tên đậm từ actor con về actor cha** (thay thế tam giác rỗng do Mermaid không hỗ trợ). `«include»` có mũi tên nét đứt từ use case gốc **tới** use case được bao hàm (luôn xảy ra). `«extend»` có mũi tên nét đứt từ use case mở rộng **về** use case gốc (chỉ xảy ra khi có điều kiện).
 
 ---
 

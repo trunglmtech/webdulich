@@ -20,31 +20,31 @@ Tài liệu đặc tả cấu trúc cơ sở dữ liệu quan hệ trên **Micro
 ```mermaid
 erDiagram
     USERS {
-        int Id PK "IDENTITY(1,1)"
-        nvarchar(50) Username UK "NOT NULL, UNIQUE"
-        nvarchar(100) Email UK "NOT NULL, UNIQUE"
-        nvarchar(255) PasswordHash "NOT NULL (BCrypt)"
+        int Id PK "IDENTITY(1,1), NOT NULL"
+        nvarchar(50) Username UK "NOT NULL, UQ_Users_Username"
+        nvarchar(100) Email UK "NOT NULL, UQ_Users_Email"
+        nvarchar(255) PasswordHash "NOT NULL, BCrypt"
         nvarchar(100) FullName "NOT NULL"
-        nvarchar(20) Role "NOT NULL, CHECK ('Admin','User')"
+        nvarchar(20) Role "NOT NULL, DEFAULT User, CHECK Admin or User"
         bit IsActive "NOT NULL, DEFAULT 1"
-        datetime2 CreatedAt "NOT NULL"
+        datetime2 CreatedAt "NOT NULL, DEFAULT SYSUTCDATETIME"
         datetime2 UpdatedAt "NULL"
     }
 
     CATEGORIES {
-        int Id PK "IDENTITY(1,1)"
-        nvarchar(100) Name UK "NOT NULL, UNIQUE"
-        nvarchar(120) Slug UK "NOT NULL, UNIQUE"
+        int Id PK "IDENTITY(1,1), NOT NULL"
+        nvarchar(100) Name UK "NOT NULL, UQ_Categories_Name"
+        nvarchar(120) Slug UK "NOT NULL, UQ_Categories_Slug"
         nvarchar(500) Description "NULL"
         int DisplayOrder "NOT NULL, DEFAULT 0"
-        datetime2 CreatedAt "NOT NULL"
+        datetime2 CreatedAt "NOT NULL, DEFAULT SYSUTCDATETIME"
         datetime2 UpdatedAt "NULL"
     }
 
     PLACES {
-        int Id PK "IDENTITY(1,1)"
+        int Id PK "IDENTITY(1,1), NOT NULL"
         nvarchar(150) Name "NOT NULL"
-        nvarchar(180) Slug UK "NOT NULL, UNIQUE"
+        nvarchar(180) Slug UK "NOT NULL, UQ_Places_Slug"
         nvarchar(300) Summary "NOT NULL"
         nvarchar(max) Description "NOT NULL"
         nvarchar(255) Address "NOT NULL"
@@ -53,16 +53,18 @@ erDiagram
         nvarchar(100) TicketPrice "NULL"
         bit IsFeatured "NOT NULL, DEFAULT 0"
         bit IsPublished "NOT NULL, DEFAULT 1"
-        int ViewCount "NOT NULL, DEFAULT 0"
-        int CategoryId FK "NOT NULL -> Categories.Id"
-        int CreatedByUserId FK "NOT NULL -> Users.Id"
-        datetime2 CreatedAt "NOT NULL"
+        int ViewCount "NOT NULL, DEFAULT 0, CHECK ViewCount >= 0"
+        int CategoryId FK "NOT NULL, FK_Places_Categories, ON DELETE NO ACTION"
+        int CreatedByUserId FK "NOT NULL, FK_Places_Users, ON DELETE NO ACTION"
+        datetime2 CreatedAt "NOT NULL, DEFAULT SYSUTCDATETIME"
         datetime2 UpdatedAt "NULL"
     }
 
-    CATEGORIES ||--o{ PLACES : "phan loai (1-N)"
-    USERS ||--o{ PLACES : "tao va quan ly (1-N)"
+    CATEGORIES ||--o{ PLACES : "phan loai 1-N"
+    USERS ||--o{ PLACES : "tao va quan ly 1-N"
 ```
+
+> **Đối chiếu đồng bộ (review N3)**: Mọi cột trong ERD ở trên khớp 1–1 với bảng đặc tả mục 3 và script SQL mục 5 về tên, kiểu, `NOT NULL`, `UNIQUE`, `DEFAULT`, `CHECK`, `FK` và `ON DELETE NO ACTION`. Khi sửa schema phải sửa đồng thời cả 3 nơi và EF Core Fluent API.
 
 ---
 
