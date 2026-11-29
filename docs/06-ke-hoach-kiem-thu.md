@@ -1,6 +1,6 @@
 # 06. Kế Hoạch Kiểm Thử & Bộ Test Case Mẫu
 
-Tài liệu xác định chiến lược kiểm thử, môi trường kiểm thử và **24 Test Case chi tiết (`TC-01` đến `TC-24`)** phủ đầy đủ các kịch bản tích cực (**Positive**), tiêu cực (**Negative**) và bảo mật/phân quyền (**Security**) nhằm đáp ứng chuẩn đầu ra **CLO1** và **CLO3**.
+Tài liệu xác định chiến lược kiểm thử, môi trường kiểm thử và **28 Test Case chi tiết (`TC-01` đến `TC-28`)** *(cập nhật từ 24 → 28 sau review: bổ sung TC-25 Dashboard, TC-26 Open Redirect + lockout, TC-27 Overposting, TC-28 Edit validation)* phủ đầy đủ các kịch bản tích cực (**Positive**), tiêu cực (**Negative**) và bảo mật/phân quyền (**Security**) nhằm đáp ứng chuẩn đầu ra **CLO1** và **CLO3**.
 
 ---
 
@@ -9,7 +9,7 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 ### 1.1. Các cấp độ kiểm thử áp dụng
 1. **Kiểm thử đơn vị (Unit Test – xUnit)**: Kiểm tra logic nghiệp vụ cốt lõi không phụ thuộc UI (`BcryptPasswordHashService`, `VietnameseSlugService`, `LocalFileUploadService`, `PlaceService`, `CategoryService`).
 2. **Kiểm thử tích hợp (Integration Test – `WebApplicationFactory`)**: Kiểm tra HTTP status code của phân quyền (`/Admin` trả 302 khi chưa login, 403 khi là `User`), kiểm tra Anti-Forgery Token và truy vấn EF Core.
-3. **Kiểm thử hệ thống thủ công (Manual End-to-End & Responsive Test)**: Thực thi trực tiếp toàn bộ 24 Test Case trên trình duyệt Desktop (`1366x768`) và Mobile viewport (`375x667`).
+3. **Kiểm thử hệ thống thủ công (Manual End-to-End & Responsive Test)**: Thực thi trực tiếp toàn bộ 28 Test Case trên trình duyệt Desktop (`1366x768`) và Mobile viewport (`375x667`).
 
 ### 1.2. Môi trường & Dữ liệu kiểm thử chuẩn
 - **Ứng dụng**: ASP.NET Core 8.0 MVC chạy cục bộ (`https://localhost:<port>`).
@@ -26,7 +26,7 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 
 ---
 
-## 2. Bảng Test Case chi tiết (`TC-01` .. `TC-24`)
+## 2. Bảng Test Case chi tiết (`TC-01` .. `TC-28`)
 
 ### Nhóm A: Đăng nhập, Đăng ký & Đăng xuất
 
@@ -84,6 +84,17 @@ Tài liệu xác định chiến lược kiểm thử, môi trường kiểm th�
 | **TC-22** | Kiểm tra bảo vệ mật khẩu trong CSDL SQL Server | Security | 1. Mở SQL Server Management Studio / Azure Data Studio.<br>2. Chạy truy vấn `SELECT Username, PasswordHash, Role FROM dbo.Users`.<br>3. Tạo 2 tài khoản đặt cùng một mật khẩu để so sánh. | Bảng `dbo.Users` | Cột `PasswordHash` lưu chuỗi BCrypt (`$2a$12$...` hoặc `$2b$12$...`, dài 60 ký tự), không chứa plaintext; 2 tài khoản cùng mật khẩu có 2 chuỗi hash hoàn toàn khác nhau. |
 | **TC-23** | Thử tấn công SQL Injection trên form Đăng nhập | Security | 1. Mở `/Account/Login`.<br>2. Nhập payload SQLi vào ô `Username` và bất kỳ chuỗi nào vào `Password`, nhấn **Đăng nhập**. | `Username`: `' OR '1'='1' --`<br>`Password`: `anything` | Đăng nhập thất bại, hiển thị thông báo sai tài khoản/mật khẩu, không cấp quyền Admin, không văng lỗi SQL. |
 | **TC-24** | Chống Stored XSS ở mô tả/tên địa điểm | Security | 1. Đăng nhập `admin`, tạo địa điểm với `Summary` chứa `<script>alert('xss')</script>`.<br>2. Mở trang công khai `/Places` và `/Places/Details/{id}`. | `Summary`: `Địa điểm đẹp <script>alert('xss')</script>` | Trình duyệt hiển thị nguyên văn ký tự `<script>...` dưới dạng văn bản thuần (HTML-encoded), không thực thi hộp thoại `alert`. |
+| **TC-26** | Chống Open Redirect sau đăng nhập & khóa tạm khi sai nhiều lần | Security | 1. Mở `/Account/Login?ReturnUrl=https://evil.com`, đăng nhập đúng `admin`.<br>2. Lặp lại với `ReturnUrl=//evil.com`.<br>3. Nhập sai mật khẩu `user01` 5 lần liên tiếp rồi nhập đúng. | `ReturnUrl` ngoài domain; 5 lần sai mật khẩu | (1)(2) Không chuyển hướng ra ngoài; về `/Admin/Dashboard` (Admin) hoặc `/`.<br>(3) Sau 5 lần sai, tài khoản bị khóa tạm 15 phút, thông báo chung, lần thử thứ 6 (kể cả đúng mật khẩu) bị từ chối; sự kiện được ghi log. |
+| **TC-27** | Chống Overposting khi tạo địa điểm | Security | 1. Đăng nhập `admin`, mở `/Admin/Places/Create`.<br>2. Dùng DevTools/Postman thêm field lạ vào form POST (giữ CSRF token hợp lệ). | Field thêm: `Id=999`, `CreatedByUserId=2`, `ViewCount=10000`, `Role=Admin` | Địa điểm được tạo với `Id` do SQL Server sinh, `CreatedByUserId` = Id của admin đang đăng nhập, `ViewCount = 0`; các field lạ bị bỏ qua vì action chỉ bind `PlaceFormViewModel`. |
+
+---
+
+### Nhóm F: Quản trị bổ sung (Dashboard & sửa dữ liệu sai)
+
+| ID | Mô tả Test Case | Loại | Các bước thực hiện | Dữ liệu đầu vào | Kết quả mong đợi |
+|---|---|---|---|---|---|
+| **TC-25** | Admin xem Dashboard với số liệu đúng | Positive | 1. Chạy SQL `SELECT COUNT(*)` trên `Places`, `Categories`, `Users` để lấy số liệu tham chiếu.<br>2. Đăng nhập `admin`, mở `/Admin/Dashboard`. | Dữ liệu seed hiện có | Các thẻ thống kê (tổng địa điểm, số danh mục, số người dùng, số địa điểm nổi bật, tổng lượt xem) khớp số liệu SQL; danh sách 5 địa điểm cập nhật gần nhất đúng thứ tự `UpdatedAt/CreatedAt` giảm dần. |
+| **TC-28** | Sửa địa điểm với dữ liệu sai không ghi đè CSDL | Negative | 1. Mở `/Admin/Places/Edit/{id}` của *Tháp Bà Ponagar*.<br>2. Xóa trống `Name`, nhập `Summary` > 300 ký tự, chọn `CategoryId` không tồn tại, nhấn **Cập nhật**.<br>3. Mở lại trang chi tiết công khai. | `Name = ""`, `Summary` 301+ ký tự, `CategoryId = 9999` | Form hiển thị lỗi validation tiếng Việt; bản ghi trong `Places` giữ nguyên giá trị cũ (không đổi `UpdatedAt`), ảnh cũ không bị xóa, trang công khai hiển thị dữ liệu cũ. |
 
 ---
 
@@ -96,10 +107,10 @@ Trong Tuần 7, sinh viên cập nhật bảng kết quả thực thi thực t�
 |---|---|---|---|---|
 | TC-01 | *(Chờ chạy Tuần 2/7)* | — | — | — |
 | ... | ... | ... | ... | ... |
-| TC-24 | *(Chờ chạy Tuần 7)* | — | — | — |
+| TC-28 | *(Chờ chạy Tuần 7)* | — | — | — |
 
 ### 3.2. Tiêu chí nghiệm thu kiểm thử (Exit Criteria)
-- 100% Test Case thuộc nhóm **Security (`TC-12`, `TC-15`, `TC-19`..`TC-24`)** phải đạt **Pass** (không cho phép tồn tại lỗi bảo mật/phân quyền).
-- 100% Test Case chức năng chính (`TC-01`..`TC-18`) đạt **Pass**.
+- 100% Test Case thuộc nhóm **Security (`TC-12`, `TC-15`, `TC-19`..`TC-24`, `TC-26`, `TC-27`)** phải đạt **Pass** (không cho phép tồn tại lỗi bảo mật/phân quyền).
+- 100% Test Case chức năng chính (`TC-01`..`TC-18`, `TC-25`, `TC-28`) đạt **Pass**.
 - `dotnet test` chạy xanh toàn bộ không lỗi biên dịch và không test bị skip.
 - Toàn bộ Issue lỗi phát hiện ở Lần 1 đều có PR sửa lỗi được **AGY / Opus 5.5** review và đóng Issue kèm tham chiếu commit.
