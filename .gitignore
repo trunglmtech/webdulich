@@ -66,9 +66,9 @@ coverage/
 *.ndf
 
 # Uploaded user media generated during local testing (keep folder placeholder if needed)
-wwwroot/uploads/*
-!wwwroot/uploads/.gitkeep
-!wwwroot/uploads/seed/
+**/wwwroot/uploads/*
+!**/wwwroot/uploads/.gitkeep
+!**/wwwroot/uploads/seed/
 
 # Publishing & Artifacts
 [Pp]ublish/
