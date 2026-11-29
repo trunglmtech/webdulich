@@ -173,6 +173,42 @@ Thay vì tự lưu `UserId`/`Role` vào `HttpContext.Session` (dễ mất phiên
 
 ---
 
+## 5A. Chống brute-force, khóa tài khoản, ghi log & kiểm tra magic bytes (bổ sung sau review)
+
+### 5A.1. Rate limiting & chống brute-force đăng nhập (NFR-09)
+- **Tầng 1 – ASP.NET Core RateLimiter** (`Microsoft.AspNetCore.RateLimiting`, có sẵn trong .NET 8): policy `"login"` dạng *fixed window* **10 request / phút / IP** gắn bằng `[EnableRateLimiting("login")]` trên `POST /Account/Login` và `POST /Account/Register`; vượt ngưỡng trả HTTP `429 Too Many Requests`.
+- **Tầng 2 – Đếm số lần sai theo tài khoản**: `LoginAttemptService` dùng `IMemoryCache` (key `login-fail:{username}`) để đếm lần sai. **Sai 5 lần liên tiếp → khóa tạm 15 phút**; thành công thì reset bộ đếm. Thông báo vẫn dùng câu chung để không lộ tài khoản tồn tại hay không.
+- Lý do dùng bộ nhớ đệm thay vì thêm cột/bảng: giữ đúng **3 bảng** theo CLO2; khi khởi động lại ứng dụng bộ đếm reset — chấp nhận được cho phạm vi đồ án.
+
+### 5A.2. Cơ chế lockout tài khoản
+| Loại khóa | Cơ chế | Ai mở khóa |
+|---|---|---|
+| **Khóa tạm (tự động)** | 5 lần sai trong `LoginAttemptService` → từ chối đăng nhập 15 phút kể cả khi đúng mật khẩu | Tự hết hạn sau 15 phút |
+| **Khóa vĩnh viễn (thủ công)** | Cột `Users.IsActive = 0` — `AuthService` từ chối đăng nhập; middleware kiểm tra lại `IsActive` khi validate cookie (`OnValidatePrincipal`) để đá phiên đang mở | Admin đặt lại `IsActive = 1` (qua SQL/seed trong phạm vi đồ án) |
+
+### 5A.3. Logging (`ILogger<T>`)
+| Sự kiện | Mức log | Nội dung ghi (không bao giờ ghi mật khẩu/token) |
+|---|---|---|
+| Đăng nhập thất bại | `Warning` | Username đã nhập, IP, thời điểm, số lần sai hiện tại |
+| Khóa tạm tài khoản / vượt rate limit | `Warning` | Username, IP, thời điểm hết khóa |
+| Đăng nhập thành công / đăng xuất | `Information` | UserId, Role, IP |
+| Truy cập bị từ chối 403 | `Warning` | UserId, Role, đường dẫn bị chặn |
+| Thao tác Admin nhạy cảm (tạo/sửa/xóa Place, Category) | `Information` | AdminId, hành động, Id bản ghi, tên bản ghi |
+| Upload ảnh bị từ chối | `Warning` | AdminId, tên tệp gốc (đã cắt ngắn), lý do (extension/MIME/magic bytes/size) |
+| Lỗi không xử lý | `Error` | Exception + TraceId (hiển thị TraceId cho người dùng trên trang Error) |
+
+Log ghi ra Console + Debug ở môi trường dev; dùng structured logging dạng `_logger.LogWarning("Login failed for {Username} from {IP}", username, ip)` để tránh log injection.
+
+### 5A.4. Chi tiết kiểm tra magic bytes khi upload ảnh
+| Định dạng | Extension cho phép | MIME chấp nhận | Magic number (offset) |
+|---|---|---|---|
+| JPEG | `.jpg`, `.jpeg` | `image/jpeg` | `FF D8 FF` tại offset 0 |
+| PNG | `.png` | `image/png` | `89 50 4E 47 0D 0A 1A 0A` tại offset 0 |
+| WebP | `.webp` | `image/webp` | `52 49 46 46` (`RIFF`) tại offset 0 **và** `57 45 42 50` (`WEBP`) tại offset 8 |
+
+Quy trình `LocalFileUploadService.ValidateAsync`: (1) `file.Length > 0 && ≤ 5 MB`; (2) extension (lowercase) thuộc whitelist; (3) `ContentType` khớp extension; (4) đọc 12 byte đầu, so khớp magic number **tương ứng đúng extension** (JPEG đổi đuôi `.png` cũng bị từ chối); (5) lưu tên `Guid.NewGuid():N + ext` vào `wwwroot/uploads/places/`, dùng `Path.GetFileName` và kiểm tra đường dẫn cuối nằm trong thư mục upload để chặn path traversal. Bất kỳ bước nào sai → trả lỗi `ModelState` và ghi log `Warning`.
+
+---
 ## 6. Chiến lược thiết kế giao diện Responsive (Mobile-First)
 
 - Sử dụng **Bootstrap 5** kết hợp tệp tùy chỉnh `wwwroot/css/site.css` (bảng màu xanh biển Nha Trang – trắng – cát vàng).
