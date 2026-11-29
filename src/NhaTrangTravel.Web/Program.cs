@@ -18,6 +18,20 @@ builder.Services.AddAuthorization();
 
 var app = builder.Build();
 
+// Seed sample Nha Trang data in Development, or whenever SeedData:Enabled is set to true.
+// The seeder is idempotent, so it is safe to run on every start.
+var seedEnabled = app.Environment.IsDevelopment()
+    || builder.Configuration.GetValue<bool>("SeedData:Enabled");
+if (seedEnabled)
+{
+    using var scope = app.Services.CreateScope();
+    var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+    var hasher = scope.ServiceProvider.GetRequiredService<IPasswordHashService>();
+    var logger = scope.ServiceProvider.GetRequiredService<ILoggerFactory>()
+        .CreateLogger(nameof(DbSeeder));
+    await DbSeeder.SeedAsync(db, hasher, logger);
+}
+
 if (!app.Environment.IsDevelopment())
 {
     app.UseExceptionHandler("/Home/Error");
