@@ -240,11 +240,14 @@
                 <p class="small text-muted-token mb-3">
                     Tính năng ủng hộ bài viết để đẩy địa điểm lên vị trí HOT sẽ được kích hoạt ở bản cập nhật PR #14.
                 </p>
+                @{
+                    var donateAriaDisabled = Model.CanDonate ? null : "true";
+                }
                 <span class="d-grid" title="Sắp ra mắt">
                     <button type="button"
                             class="btn btn-accent"
                             disabled="@(!Model.CanDonate)"
-                            aria-disabled="@(!Model.CanDonate ? "true" : "false")"
+                            aria-disabled="@donateAriaDisabled"
                             title="Sắp ra mắt">
                         <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
