@@ -33,8 +33,9 @@
 ---
 
 ## Checklist trước khi yêu cầu Review (AGY – Opus 5.5)
-- [ ] Đúng phạm vi đầu việc, không sửa tệp ngoài phạm vi (không đụng `.agents/`).
+- [ ] Đúng phạm vi đầu việc, không sửa tệp ngoài phạm vi (không sửa `.agents/hooks.json`, `.agents/.gitignore`; không đụng nội dung skill trong `.agents/skills/`).
 - [ ] Commit message tuân thủ chuẩn **Conventional Commits**.
 - [ ] Không commit file build (`bin/`, `obj/`), `.vs/` hay secrets cục bộ (`appsettings.Development.json`).
 - [ ] (Nếu có code Admin/Form) Đã kiểm tra `[Authorize(Roles = "Admin")]`, Anti-Forgery Token và ViewModel validation.
+- [ ] Nếu PR có thay đổi giao diện: đã đọc `ui-ux-pro-max/SKILL.md` trong skill cài global (`%USERPROFILE%\.agents\skills\` cho AGY, `%USERPROFILE%\.opencode\skills\` cho OpenCode) và chạy `search.py --design-system` (dán tóm tắt design system vào PR).
 - [ ] Đã sẵn sàng cho **AGY (Opus 5.5)** review trước khi merge vào `main`.

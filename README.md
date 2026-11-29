@@ -159,3 +159,38 @@ Dự án được thực hiện bởi **1 sinh viên** với sự hỗ trợ c�
 | Coding chuyên sâu (kiến trúc MVC, tầng dữ liệu, Auth/phân quyền, bảo mật, Migrations, logic phức tạp) | **AGY – Neon** |
 
 Chi tiết quy trình phối hợp và tiêu chí merge xem tại [docs/07-quy-trinh-lam-viec-va-review.md](docs/07-quy-trinh-lam-viec-va-review.md).
+
+---
+
+## 8. Skill thiết kế giao diện
+
+Skill **`ui-ux-pro-max`** (kèm bộ skill thiết kế `design`, `design-system`, `ui-styling`, `brand`, `slides`, `banner-design`) được **cài global trên máy dev**, không nằm trong repo (repo public, không chứa nội dung bên thứ ba). Đường dẫn theo từng harness:
+
+- **AGY / Antigravity**: `%USERPROFILE%\.agents\skills\`
+- **OpenCode**: `%USERPROFILE%\.opencode\skills\` (nội dung như nhau, dùng bản nào cũng được)
+
+> **Mọi thay đổi giao diện (View Razor, CSS, layout, trang mới, sửa UI, responsive) đều PHẢI dùng skill này** trước khi bắt đầu. Quy tắc chi tiết nằm trong [AGENTS.md](AGENTS.md).
+
+Lấy DESIGN SYSTEM cho một trang (ví dụ với Antigravity; OpenCode đổi `.agents` thành `.opencode`):
+
+```bash
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "trang danh sách địa điểm du lịch" --design-system -p "NhaTrangTravel"
+```
+
+Tra cứu thêm theo lĩnh vực hoặc stack:
+
+```bash
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "hero section" --domain ux
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "category card" --domain style
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "heading" --domain typography
+python "%USERPROFILE%\.agents\skills\ui-ux-pro-max\scripts\search.py" "navbar" --stack html-tailwind
+```
+
+**Cài lại skill trên máy khác** (cần Python 3 + Node):
+
+```bash
+uipro init --ai antigravity --global
+uipro init --ai opencode --global
+```
+
+**Yêu cầu môi trường**: cần **Python 3** (đã cài trên máy dev). Nếu lệnh `python` không chạy (một số shell cũ chưa nạp lại PATH), dùng đường dẫn đầy đủ tới `python.exe`, ví dụ `%LOCALAPPDATA%\Programs\Python\Python312\python.exe`.
