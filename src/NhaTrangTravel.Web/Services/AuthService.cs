@@ -1,3 +1,4 @@
+using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using NhaTrangTravel.Web.Data;
 using NhaTrangTravel.Web.Models;
@@ -9,13 +10,18 @@ namespace NhaTrangTravel.Web.Services;
 /// Default <see cref="IAuthService"/> implementation backed by EF Core, BCrypt, and in-memory login throttling.
 /// </summary>
 /// <remarks>
-/// Case-insensitive lookup decision: uses <c>u.Username.ToLower() == normalizedUsername</c> instead of
-/// <c>EF.Functions.Collate</c>. While SQL Server's default CI collation already compares case-insensitively,
-/// <c>EF.Functions.Collate</c> is relational-only and throws on EF Core InMemory (used by automated tests).
-/// <c>ToLower()</c> works consistently on both SQL Server (regardless of DB collation) and EF InMemory.
+/// Case-insensitive lookup decision: on relational providers (SQL Server), uses
+/// <c>EF.Functions.Collate(column, "SQL_Latin1_General_CP1_CI_AS")</c> so queries can seek
+/// <c>UQ_Users_Username</c> and <c>UQ_Users_Email</c> indexes without wrapping columns in <c>LOWER()</c>.
+/// On non-relational providers (EF Core InMemory in automated tests), falls back to
+/// <see cref="StringComparison.OrdinalIgnoreCase"/> because <c>EF.Functions.Collate</c> is relational-only.
 /// </remarks>
 public class AuthService : IAuthService
 {
+    public const int MinPasswordLength = 6;
+    public const int MaxPasswordLength = BcryptPasswordHashService.MaxPasswordLength;
+    public const string CaseInsensitiveCollation = "SQL_Latin1_General_CP1_CI_AS";
+
     private static readonly Lazy<string> DummyHash = new(
         () => BCrypt.Net.BCrypt.HashPassword("timing-equalization-placeholder", BcryptPasswordHashService.WorkFactor));
 
@@ -51,9 +57,17 @@ public class AuthService : IAuthService
             return AuthResult.Locked(LoginThrottle.MaxFailedAttempts, lockedUntilUtc);
         }
 
-        var user = await _db.Users
-            .AsNoTracking()
-            .FirstOrDefaultAsync(u => u.Username.ToLower() == normalizedUsername, cancellationToken);
+        var user = _db.Database.IsRelational()
+            ? await _db.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    u => EF.Functions.Collate(u.Username, CaseInsensitiveCollation) == trimmedUsername,
+                    cancellationToken)
+            : await _db.Users
+                .AsNoTracking()
+                .FirstOrDefaultAsync(
+                    u => string.Equals(u.Username, trimmedUsername, StringComparison.OrdinalIgnoreCase),
+                    cancellationToken);
 
         if (user is null)
         {
@@ -92,14 +106,35 @@ public class AuthService : IAuthService
     {
         ArgumentNullException.ThrowIfNull(model);
 
+        if (string.IsNullOrEmpty(model.Password) || model.Password.Length < MinPasswordLength)
+        {
+            throw new ArgumentException(
+                $"Mật khẩu phải có ít nhất {MinPasswordLength} ký tự.",
+                nameof(model));
+        }
+
+        if (model.Password.Length > MaxPasswordLength)
+        {
+            throw new ArgumentException(
+                $"Mật khẩu không được vượt quá {MaxPasswordLength} ký tự.",
+                nameof(model));
+        }
+
         var username = model.Username.Trim();
         var email = model.Email.Trim();
-        var usernameLower = username.ToLowerInvariant();
-        var emailLower = email.ToLowerInvariant();
+        var isRelational = _db.Database.IsRelational();
 
-        var usernameExists = await _db.Users
-            .AsNoTracking()
-            .AnyAsync(u => u.Username.ToLower() == usernameLower, cancellationToken);
+        var usernameExists = isRelational
+            ? await _db.Users
+                .AsNoTracking()
+                .AnyAsync(
+                    u => EF.Functions.Collate(u.Username, CaseInsensitiveCollation) == username,
+                    cancellationToken)
+            : await _db.Users
+                .AsNoTracking()
+                .AnyAsync(
+                    u => string.Equals(u.Username, username, StringComparison.OrdinalIgnoreCase),
+                    cancellationToken);
         if (usernameExists)
         {
             throw new DuplicateAccountException(
@@ -107,9 +142,17 @@ public class AuthService : IAuthService
                 "Tên đăng nhập đã được sử dụng.");
         }
 
-        var emailExists = await _db.Users
-            .AsNoTracking()
-            .AnyAsync(u => u.Email.ToLower() == emailLower, cancellationToken);
+        var emailExists = isRelational
+            ? await _db.Users
+                .AsNoTracking()
+                .AnyAsync(
+                    u => EF.Functions.Collate(u.Email, CaseInsensitiveCollation) == email,
+                    cancellationToken)
+            : await _db.Users
+                .AsNoTracking()
+                .AnyAsync(
+                    u => string.Equals(u.Email, email, StringComparison.OrdinalIgnoreCase),
+                    cancellationToken);
         if (emailExists)
         {
             throw new DuplicateAccountException(
@@ -134,8 +177,25 @@ public class AuthService : IAuthService
         {
             await _db.SaveChangesAsync(cancellationToken);
         }
-        catch (DbUpdateException ex)
+        catch (DbUpdateException ex) when (ex.InnerException is SqlException sqlEx &&
+                                           (sqlEx.Number == 2601 || sqlEx.Number == 2627))
         {
+            if (sqlEx.Message.Contains("UQ_Users_Username", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DuplicateAccountException(
+                    nameof(RegisterViewModel.Username),
+                    "Tên đăng nhập đã được sử dụng.",
+                    ex);
+            }
+
+            if (sqlEx.Message.Contains("UQ_Users_Email", StringComparison.OrdinalIgnoreCase))
+            {
+                throw new DuplicateAccountException(
+                    nameof(RegisterViewModel.Email),
+                    "Địa chỉ email đã được sử dụng.",
+                    ex);
+            }
+
             throw new DuplicateAccountException(
                 string.Empty,
                 "Tên đăng nhập hoặc địa chỉ email đã được sử dụng.",
