@@ -28,10 +28,9 @@ public sealed class PlaceService : IPlaceService
     {
         ArgumentNullException.ThrowIfNull(query);
 
-        var page = query.Page < 1 ? 1 : query.Page;
-        var pageSize = query.PageSize < 1
-            ? PlaceQuery.DefaultPageSize
-            : Math.Min(query.PageSize, PlaceQuery.MaxPageSize);
+        var page = Math.Max(query.Page, 1);
+        // Clamp PageSize chặt trong đoạn [1, 48] để ngăn giá trị <= 0 hoặc quá lớn gây tải truy vấn.
+        var pageSize = Math.Clamp(query.PageSize, 1, PlaceQuery.MaxPageSize);
 
         var placesQuery = PublicPlaces();
 
@@ -58,9 +57,16 @@ public sealed class PlaceService : IPlaceService
 
         var totalCount = await placesQuery.CountAsync(ct);
 
+        // Tính skip bằng long để chặn tràn số nguyên (int overflow) khi page rất lớn (vd: int.MaxValue).
+        var skip = (long)(page - 1) * pageSize;
+        if (skip >= totalCount)
+        {
+            return new PagedResult<Place>(Array.Empty<Place>(), totalCount, page, pageSize);
+        }
+
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var items = await ApplyPriorityOrdering(placesQuery, nowUtc)
-            .Skip((page - 1) * pageSize)
+            .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(ct);
 
