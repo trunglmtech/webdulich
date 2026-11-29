@@ -1,0 +1,31 @@
+@{
+    var statusCode = ViewData["StatusCode"] as int? ?? 500;
+    var requestId = ViewData["RequestId"] as string;
+    ViewData["Title"] = statusCode switch
+    {
+        404 => "Không tìm thấy trang (404)",
+        403 => "Không có quyền truy cập (403)",
+        _ => "Đã xảy ra lỗi"
+    };
+
+    var message = statusCode switch
+    {
+        404 => "Trang hoặc tài nguyên bạn yêu cầu không tồn tại.",
+        403 => "Bạn không có quyền truy cập vào khu vực này.",
+        _ => "Hệ thống đã gặp sự cố khi xử lý yêu cầu của bạn. Vui lòng thử lại sau."
+    };
+}
+
+<section class="error-section">
+    <h1>@ViewData["Title"]</h1>
+    <p>@message</p>
+
+    @if (!string.IsNullOrWhiteSpace(requestId))
+    {
+        <p class="error-trace">Mã yêu cầu (Trace ID): <code>@requestId</code></p>
+    }
+
+    <p>
+        <a asp-area="" asp-controller="Home" asp-action="Index">Quay về trang chủ</a>
+    </p>
+</section>
