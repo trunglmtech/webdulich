@@ -79,6 +79,10 @@ coverage/
 publish/
 artifacts/
 
+# Skill cài global trên máy, không commit vào repo public
+.agents/skills/
+.opencode/
+
 # OS generated files
 .DS_Store
 Thumbs.db
