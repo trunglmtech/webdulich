@@ -502,7 +502,7 @@ public class PlacesControllerTests
             keyword: "  biển ",
             categoryId: 1,
             rawRegion: "khong-hop-le",
-            categories: new[] { category },
+            categories: new[] { new NhaTrangTravel.Web.ViewModels.Places.CategoryOption(category.Id, category.Name, category.Slug) },
             nowUtc: nowUtc);
 
         Assert.True(hotCard.IsHot);
@@ -514,5 +514,183 @@ public class PlacesControllerTests
         Assert.Null(list.Region);
         Assert.Equal("Tất cả khu vực", list.ActiveRegionLabel);
         Assert.Equal("biển", list.Keyword);
+    }
+
+    [Fact]
+    public async Task PlaceService_GetRegionCountsAsync_ReturnsAllFourRegions_AndExcludesPendingRejectedUnpublished()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (admin, beach, culture) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+
+        var publishedNhaTrang = Place.CreateAdminPlace(
+            name: "Biển Trần Phú",
+            slug: "bien-tran-phu",
+            summary: "S",
+            description: "D",
+            address: "A",
+            region: RegionType.NhaTrang,
+            categoryId: beach.Id,
+            createdByUserId: admin.Id,
+            isPublished: true);
+
+        var publishedBac1 = Place.CreateAdminPlace(
+            name: "Tháp Bà",
+            slug: "thap-ba",
+            summary: "S",
+            description: "D",
+            address: "A",
+            region: RegionType.BacNhaTrang,
+            categoryId: culture.Id,
+            createdByUserId: admin.Id,
+            isPublished: true);
+
+        var publishedBac2 = Place.CreateAdminPlace(
+            name: "Hòn Chồng",
+            slug: "hon-chong",
+            summary: "S",
+            description: "D",
+            address: "A",
+            region: RegionType.BacNhaTrang,
+            categoryId: beach.Id,
+            createdByUserId: admin.Id,
+            isPublished: true);
+
+        var pendingNam = Place.CreateTouristReview(
+            name: "Review Chờ Duyệt Nam",
+            slug: "review-cho-duyet-nam",
+            summary: "S",
+            description: "D",
+            address: "A",
+            authorName: "Du khách",
+            authorEmail: null,
+            rating: 5,
+            region: RegionType.NamNhaTrang,
+            categoryId: beach.Id,
+            createdByUserId: admin.Id);
+
+        var rejectedTay = Place.CreateTouristReview(
+            name: "Review Bị Từ Chối Tây",
+            slug: "review-bi-tu-choi-tay",
+            summary: "S",
+            description: "D",
+            address: "A",
+            authorName: "Du khách",
+            authorEmail: null,
+            rating: 2,
+            region: RegionType.TayNhaTrang,
+            categoryId: beach.Id,
+            createdByUserId: admin.Id);
+        rejectedTay.ApprovalStatus = ApprovalStatuses.Rejected;
+        rejectedTay.IsPublished = false;
+
+        var unpublishedNhaTrang = Place.CreateAdminPlace(
+            name: "Bản Nháp Trung Tâm",
+            slug: "ban-nhap-trung-tam",
+            summary: "S",
+            description: "D",
+            address: "A",
+            region: RegionType.NhaTrang,
+            categoryId: beach.Id,
+            createdByUserId: admin.Id,
+            isPublished: false);
+
+        db.Places.AddRange(
+            publishedNhaTrang,
+            publishedBac1,
+            publishedBac2,
+            pendingNam,
+            rejectedTay,
+            unpublishedNhaTrang);
+        await db.SaveChangesAsync();
+
+        var service = new PlaceService(db);
+        var counts = await service.GetRegionCountsAsync();
+
+        Assert.Equal(4, counts.Count);
+        Assert.Equal(1, counts[RegionType.NhaTrang]);
+        Assert.Equal(2, counts[RegionType.BacNhaTrang]);
+        Assert.Equal(0, counts[RegionType.NamNhaTrang]);
+        Assert.Equal(0, counts[RegionType.TayNhaTrang]);
+
+        var expectedTotal = await db.Places.CountAsync(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved);
+        Assert.Equal(expectedTotal, counts.Values.Sum());
+    }
+
+    [Fact]
+    public async Task PlaceService_GetCategoryOptionsAsync_OnlyReturnsCategoriesWithPublishedApprovedPlaces()
+    {
+        await using var db = PlaceTestDbHelper.CreateContext();
+        var (admin, beach, culture) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+
+        var emptyCategory = new Category
+        {
+            Name = "Danh Mục Trống",
+            Slug = "danh-muc-trong",
+            DisplayOrder = 3,
+            CreatedAt = DateTime.UtcNow
+        };
+        db.Categories.Add(emptyCategory);
+        await db.SaveChangesAsync();
+
+        // beach có bài published + approved; culture chỉ có bài pending; emptyCategory không có bài nào.
+        db.Places.AddRange(
+            Place.CreateAdminPlace(
+                name: "Vịnh Nha Trang",
+                slug: "vinh-nha-trang",
+                summary: "S",
+                description: "D",
+                address: "A",
+                region: RegionType.NhaTrang,
+                categoryId: beach.Id,
+                createdByUserId: admin.Id,
+                isPublished: true),
+            Place.CreateTouristReview(
+                name: "Review Chờ Duyệt Di Tích",
+                slug: "review-cho-duyet-di-tich",
+                summary: "S",
+                description: "D",
+                address: "A",
+                authorName: "Du khách",
+                authorEmail: null,
+                rating: 4,
+                region: RegionType.BacNhaTrang,
+                categoryId: culture.Id,
+                createdByUserId: admin.Id));
+        await db.SaveChangesAsync();
+
+        var service = new PlaceService(db);
+        var options = await service.GetCategoryOptionsAsync();
+
+        var only = Assert.Single(options);
+        Assert.Equal(beach.Id, only.Id);
+        Assert.Equal(beach.Name, only.Name);
+    }
+
+    [Fact]
+    public async Task Get_DiaDiemDetails_DonateButton_UsesLowercaseAriaDisabled_NeverPascalCase()
+    {
+        using var factory = new PublicPlacesTestFactory();
+        var seeded = await factory.SeedPlacesAsync();
+        using var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/dia-diem/{seeded.FeaturedId}");
+        var rawHtml = await response.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Contains("aria-disabled=\"true\"", rawHtml);
+        Assert.DoesNotContain("aria-disabled=\"True\"", rawHtml);
+        Assert.DoesNotContain("aria-disabled=\"False\"", rawHtml);
+    }
+
+    [Fact]
+    public void PublicControllers_DoNotInjectApplicationDbContext()
+    {
+        var homeCtors = typeof(NhaTrangTravel.Web.Controllers.HomeController).GetConstructors();
+        var placesCtors = typeof(NhaTrangTravel.Web.Controllers.PlacesController).GetConstructors();
+
+        Assert.All(homeCtors, ctor =>
+            Assert.DoesNotContain(ctor.GetParameters(), p => p.ParameterType == typeof(ApplicationDbContext)));
+        Assert.All(placesCtors, ctor =>
+            Assert.DoesNotContain(ctor.GetParameters(), p => p.ParameterType == typeof(ApplicationDbContext)));
     }
 }
