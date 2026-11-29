@@ -122,19 +122,88 @@ public sealed class LocalFileUploadService : IFileUploadService
             return FileUploadResult.Failure("Đường dẫn lưu ảnh không hợp lệ.");
         }
 
-        await using (var targetStream = new FileStream(
-            destinationPath,
-            FileMode.CreateNew,
-            FileAccess.Write,
-            FileShare.None,
-            bufferSize: 81920,
-            useAsync: true))
+        try
         {
-            await targetStream.WriteAsync(header.AsMemory(0, bytesRead), ct);
-            await sourceStream.CopyToAsync(targetStream, ct);
+            await using (var targetStream = new FileStream(
+                destinationPath,
+                FileMode.CreateNew,
+                FileAccess.Write,
+                FileShare.None,
+                bufferSize: 81920,
+                useAsync: true))
+            {
+                await targetStream.WriteAsync(header.AsMemory(0, bytesRead), ct);
+                await sourceStream.CopyToAsync(targetStream, ct);
+            }
+        }
+        catch
+        {
+            // Tự dọn tệp ghi dở nếu xảy ra IOException hoặc bị hủy giữa chừng.
+            TryDeletePhysicalFile(destinationPath);
+            throw;
         }
 
         return FileUploadResult.Success($"/uploads/places/{fileName}");
+    }
+
+    public bool TryDeleteUploadedFile(string? relativeUrl)
+    {
+        if (string.IsNullOrWhiteSpace(relativeUrl))
+        {
+            return false;
+        }
+
+        var trimmed = relativeUrl.Trim();
+
+        // Chỉ cho phép xóa tệp thuộc /uploads/places/ — tuyệt đối bỏ qua /uploads/seed/ hoặc đường dẫn ngoài.
+        const string allowedPrefix = "/uploads/places/";
+        if (!trimmed.StartsWith(allowedPrefix, StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var fileNamePart = trimmed[allowedPrefix.Length..];
+        if (string.IsNullOrWhiteSpace(fileNamePart)
+            || fileNamePart.Contains('/')
+            || fileNamePart.Contains('\\')
+            || fileNamePart.Contains("..", StringComparison.Ordinal)
+            || !string.Equals(fileNamePart, Path.GetFileName(fileNamePart), StringComparison.Ordinal))
+        {
+            _logger.LogWarning("Rejected cleanup for unsafe relative image path '{Path}'.", SanitizeFileNameForLog(trimmed));
+            return false;
+        }
+
+        var uploadsRoot = Path.GetFullPath(Path.Combine(_webRootPath, "uploads", "places"));
+        var normalizedRoot = uploadsRoot.EndsWith(Path.DirectorySeparatorChar)
+            ? uploadsRoot
+            : uploadsRoot + Path.DirectorySeparatorChar;
+        var candidatePath = Path.GetFullPath(Path.Combine(uploadsRoot, fileNamePart));
+
+        if (!candidatePath.StartsWith(normalizedRoot, StringComparison.OrdinalIgnoreCase))
+        {
+            _logger.LogWarning("Rejected cleanup: resolved path escaped uploads/places root.");
+            return false;
+        }
+
+        return TryDeletePhysicalFile(candidatePath);
+    }
+
+    private bool TryDeletePhysicalFile(string fullPath)
+    {
+        try
+        {
+            if (File.Exists(fullPath))
+            {
+                File.Delete(fullPath);
+                return true;
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            _logger.LogWarning(ex, "Could not delete uploaded image file at '{FileName}'.", SanitizeFileNameForLog(fullPath));
+        }
+
+        return false;
     }
 
     private static async Task<int> ReadHeaderBytesAsync(Stream stream, byte[] buffer, CancellationToken ct)

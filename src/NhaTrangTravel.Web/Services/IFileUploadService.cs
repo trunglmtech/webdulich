@@ -19,4 +19,10 @@ public sealed record FileUploadResult(bool Succeeded, string? RelativeUrl, strin
 public interface IFileUploadService
 {
     Task<FileUploadResult> SavePlaceImageAsync(IFormFile file, CancellationToken ct = default);
+
+    /// <summary>
+    /// Xóa tệp ảnh đã tải lên trong <c>wwwroot/uploads/places/</c> khi lưu CSDL thất bại.
+    /// Kiểm tra path containment và tuyệt đối không xóa tệp trong <c>uploads/seed/</c> hoặc ngoài thư mục cho phép.
+    /// </summary>
+    bool TryDeleteUploadedFile(string? relativeUrl);
 }
