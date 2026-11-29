@@ -106,11 +106,28 @@ namespace NhaTrangTravel.Web.Data.Migrations
                 name: "CK_Places_Region",
                 table: "Places",
                 sql: "[Region] IN (N'nha-trang', N'bac-nha-trang', N'nam-nha-trang', N'tay-nha-trang')");
+
+            // Backfill khu vực theo địa lý thực tế cho 14 bản ghi địa điểm mẫu hiện có (phân bố 6 / 5 / 2 / 1).
+            // Hòn Tre (VinWonders) nằm ở phía Nam vịnh Nha Trang nên gán nam-nha-trang đồng bộ với docs/02.
+            migrationBuilder.Sql("""
+                UPDATE dbo.Places SET Region = N'nha-trang'
+                WHERE Slug IN (N'vinh-nha-trang', N'nha-tho-nui-nha-trang', N'chua-long-son', N'cho-dam', N'cho-xom-moi', N'cong-vien-nuoc-hon-tam');
+
+                UPDATE dbo.Places SET Region = N'bac-nha-trang'
+                WHERE Slug IN (N'thap-ba-ponagar', N'hon-chong');
+
+                UPDATE dbo.Places SET Region = N'nam-nha-trang'
+                WHERE Slug IN (N'hon-mun', N'bai-dai-cam-ranh', N'dao-binh-ba', N'lang-chai-nha-trang', N'vinwonders-nha-trang');
+
+                UPDATE dbo.Places SET Region = N'tay-nha-trang'
+                WHERE Slug IN (N'thac-yang-bay');
+                """);
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            // Không cần revert dữ liệu backfill cột Region vì cột Region sẽ bị xóa ngay bên dưới.
             migrationBuilder.DropIndex(
                 name: "IX_Places_ApprovalStatus",
                 table: "Places");

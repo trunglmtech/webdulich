@@ -201,7 +201,7 @@ public static class DbSeeder
             Name: "VinWonders Nha Trang",
             Slug: "vinwonders-nha-trang",
             CategorySlug: "vui-choi-va-giai-tri",
-            Region: RegionLabels.NhaTrangKey,
+            Region: RegionLabels.NamNhaTrangKey,
             Summary: "Công viên giải trí lớn nhất Nha Trang trên đảo Hòn Tre với hàng trăm trò chơi và thủy cung.",
             Description: "VinWonders Nha Trang là khu vui chơi giải trí phức hợp tọa lạc trên đảo Hòn Tre, do tập đoàn Vingroup đầu tư. Công viên gồm nhiều phân khu như khu trò chơi cảm giác mạnh, thủy cung, công viên nước và vườn thú. Du khách di chuyển tới đảo bằng cáp treo vượt biển dài 3.320 mét – một trong những tuyến cáp treo dài nhất thế giới. Đây là điểm đến hấp dẫn dành cho gia đình và giới trẻ khi du lịch Nha Trang.",
             Address: "Đảo Hòn Tre, Vĩnh Nguyên, Nha Trang, Khánh Hòa",
@@ -213,7 +213,7 @@ public static class DbSeeder
             Name: "Công viên nước Hòn Tằm",
             Slug: "cong-vien-nuoc-hon-tam",
             CategorySlug: "vui-choi-va-giai-tri",
-            Region: RegionLabels.NamNhaTrangKey,
+            Region: RegionLabels.NhaTrangKey,
             Summary: "Khu du lịch sinh thái trên đảo Hòn Tằm với công viên nước và bãi biển riêng trong xanh.",
             Description: "Hòn Tằm là đảo nhỏ nằm trong vịnh Nha Trang, cách bờ khoảng 7 km, nổi tiếng với bãi biển cát trắng và nước biển trong xanh. Khu du lịch trên đảo có công viên nước với nhiều đường trượt và hồ bơi dành cho trẻ em lẫn người lớn. Du khách có thể tham gia các trò chơi dưới nước, kayak hoặc thư giãn dưới những tán dừa. Dịch vụ ăn uống và nghỉ dưỡng trên đảo khá đầy đủ, phù hợp cho kỳ nghỉ gia đình.",
             Address: "Đảo Hòn Tằm, Vĩnh Nguyên, Nha Trang, Khánh Hòa",
@@ -421,17 +421,39 @@ public static class DbSeeder
             });
         }
 
-        if (toAdd.Count == 0)
+        if (toAdd.Count > 0)
+        {
+            db.Places.AddRange(toAdd);
+            var added = await SaveAdditionsAsync(db, logger, "places");
+            if (added > 0)
+            {
+                logger.LogInformation("Seed places: added {Added} sample place(s).", added);
+            }
+        }
+        else
         {
             logger.LogDebug("Seed places: all {Count} sample places already exist.", SamplePlaces.Length);
-            return;
         }
 
-        db.Places.AddRange(toAdd);
-        var added = await SaveAdditionsAsync(db, logger, "places");
-        if (added > 0)
+        // Backfill cho DB cũ: nếu bản ghi mẫu đã tồn tại từ trước khi có cột Region nên còn ở giá trị mặc định
+        // "nha-trang", đồng bộ lại đúng khu vực theo bảng ánh xạ SamplePlaces (không ghi đè bản ghi đã gán khu vực khác).
+        var expectedRegionBySlug = SamplePlaces
+            .Where(s => !string.Equals(s.Region, RegionLabels.NhaTrangKey, StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(s => s.Slug, s => s.Region, StringComparer.OrdinalIgnoreCase);
+
+        var legacyPlaces = await db.Places
+            .Where(p => p.Region == RegionLabels.NhaTrangKey && expectedRegionBySlug.Keys.Contains(p.Slug))
+            .ToListAsync();
+
+        if (legacyPlaces.Count > 0)
         {
-            logger.LogInformation("Seed places: added {Added} sample place(s).", added);
+            foreach (var place in legacyPlaces)
+            {
+                place.Region = expectedRegionBySlug[place.Slug];
+            }
+
+            await db.SaveChangesAsync();
+            logger.LogInformation("Seed places: synced Region for {Count} legacy sample place(s).", legacyPlaces.Count);
         }
     }
 
