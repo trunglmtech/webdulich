@@ -6,4 +6,5 @@ namespace NhaTrangTravel.Web.Services;
 public static class RateLimitPolicies
 {
     public const string Login = "login";
+    public const string SubmitReview = "submit-review";
 }

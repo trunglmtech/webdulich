@@ -25,6 +25,9 @@ builder.Services.AddScoped<IPasswordHashService, BcryptPasswordHashService>();
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlaceService, PlaceService>();
+builder.Services.AddScoped<ISlugService, VietnameseSlugService>();
+builder.Services.AddScoped<IFileUploadService, LocalFileUploadService>();
+builder.Services.AddScoped<ITouristPostService, TouristPostService>();
 builder.Services.AddScoped<AuthCookieEvents>();
 
 builder.Services
@@ -47,7 +50,9 @@ builder.Services
 
 builder.Services.AddAuthorization();
 
-// Fixed-window rate limiter: 10 requests / minute / IP for auth endpoints (/Account/Login, /Account/Register).
+// Fixed-window rate limiters:
+// - "login": 10 requests / minute / IP for auth endpoints (/Account/Login, /Account/Register).
+// - "submit-review": 3 requests / 10 minutes / IP for public tourist review submission (/dia-diem/gui-bai).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -66,9 +71,23 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    options.AddPolicy(RateLimitPolicies.SubmitReview, httpContext =>
+    {
+        var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"submit-review:{ipAddress}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
     options.OnRejected = async (context, cancellationToken) =>
     {
-        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<AccountController>>();
+        var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
         var ipAddress = context.HttpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         logger.LogWarning(
             "Rate limit exceeded (429) on {Path} from {IpAddress}.",
@@ -83,9 +102,12 @@ builder.Services.AddRateLimiter(options =>
 
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
-        await context.HttpContext.Response.WriteAsync(
-            "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.",
-            cancellationToken);
+
+        var message = context.HttpContext.Request.Path.StartsWithSegments("/dia-diem/gui-bai", StringComparison.OrdinalIgnoreCase)
+            ? "Bạn đã gửi quá nhiều bài đánh giá (tối đa 3 bài trong 10 phút). Vui lòng thử lại sau ít phút."
+            : "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.";
+
+        await context.HttpContext.Response.WriteAsync(message, cancellationToken);
     };
 });
 
