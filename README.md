@@ -225,7 +225,7 @@ Hiện tại dự án có **60 bài kiểm thử tự động** trong `tests/Nha
 | `SeedingStartupTests` | 2 | Cơ chế opt-in `SeedData:Enabled` và khởi động an toàn khi CSDL chưa sẵn sàng |
 | `SmokeTests` | 1 | Khởi chạy trang chủ và HTTP security headers |
 
-Kịch bản kiểm thử thủ công chi tiết (38 test case) xem tại [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md).
+Kịch bản kiểm thử thủ công chi tiết (39 test case) xem tại [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md).
 
 ## Tài liệu
 
@@ -236,7 +236,7 @@ Kịch bản kiểm thử thủ công chi tiết (38 test case) xem tại [docs/
 | 3 | [docs/03-thiet-ke-kien-truc-mvc.md](docs/03-thiet-ke-kien-truc-mvc.md) | Kiến trúc ASP.NET Core MVC, dịch vụ mở rộng, luồng xử lý request, xác thực và bảo mật |
 | 4 | [docs/04-use-case.md](docs/04-use-case.md) | Sơ đồ tổng quát và đặc tả chi tiết 16 Use Case (`UC-01` đến `UC-16`) |
 | 5 | [docs/05-ke-hoach-8-tuan.md](docs/05-ke-hoach-8-tuan.md) | Lộ trình triển khai 8 tuần, danh sách đầu việc, nhánh Git và tiêu chí kiểm thử |
-| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Chiến lược kiểm thử và 38 kịch bản kiểm thử Positive, Negative và Security (`TC-01`..`TC-38`) |
+| 6 | [docs/06-ke-hoach-kiem-thu.md](docs/06-ke-hoach-kiem-thu.md) | Chiến lược kiểm thử và 39 kịch bản kiểm thử Positive, Negative và Security (`TC-01`..`TC-39`) |
 | 7 | [docs/07-quy-trinh-lam-viec-va-review.md](docs/07-quy-trinh-lam-viec-va-review.md) | Quy trình Git/GitHub, chuẩn Conventional Commits tiếng Việt và checklist review PR |
 
 ## Tác giả
