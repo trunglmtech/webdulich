@@ -79,15 +79,24 @@
                             <circle cx="12" cy="10" r="3" />
                         </svg>
                     </span>
-                    <span class="placeholder-pill">TODO PR #11</span>
+                    <span class="moderation-status-badge moderation-status-approved">Hoạt động</span>
                 </div>
                 <div>
                     <div class="small fw-semibold text-muted-token">Tổng số địa điểm</div>
-                    <div class="admin-stat-value">&mdash;</div>
+                    <div class="admin-stat-value">@Model.TotalPlaceCount</div>
                 </div>
-                <p class="small mb-0 text-muted-token">
-                    Thống kê địa điểm du lịch đang hiển thị và tạm ẩn sẽ nạp từ <code>PlaceService</code>.
+                <p class="small mb-2 text-muted-token flex-grow-1">
+                    Tổng số địa điểm quản trị và bài đánh giá du khách ở mọi trạng thái trong hệ thống.
                 </p>
+                <a asp-area="Admin"
+                   asp-controller="Places"
+                   asp-action="Index"
+                   class="place-card-more">
+                    <span>Quản lý địa điểm</span>
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                </a>
             </article>
         </div>
 
@@ -148,10 +157,10 @@
 
 <section aria-labelledby="dashboard-roadmap-heading">
     <div class="aurora-panel">
-        <h2 id="dashboard-roadmap-heading" class="h5 fw-bold mb-2">Lộ trình tính năng quản trị</h2>
+        <h2 id="dashboard-roadmap-heading" class="h5 fw-bold mb-2">Trạng thái hệ thống quản trị</h2>
         <p class="small mb-0 text-muted-token">
-            Các mục <strong>Địa điểm</strong> và <strong>Danh mục</strong> trên thanh bên trái là placeholder có chủ đích cho các PR CRUD quản trị tiếp theo.
-            Mọi tuyến dưới <code>/Admin/*</code> hiện đã được bảo vệ bằng <code>[Authorize(Roles = "Admin")]</code> và Anti-Forgery Token.
+            Các phân hệ quản trị cốt lõi (<strong>Duyệt bài</strong>, <strong>Ủng hộ</strong>, <strong>Địa điểm</strong> và <strong>Danh mục</strong>) đã sẵn sàng hoạt động.
+            Mọi tuyến dưới <code>/Admin/*</code> đều được bảo vệ bằng <code>[Authorize(Roles = "Admin")]</code> và Anti-Forgery Token.
         </p>
     </div>
 </section>
