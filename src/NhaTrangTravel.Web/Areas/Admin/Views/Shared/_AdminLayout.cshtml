@@ -7,6 +7,7 @@
     var isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
     var isModeration = string.Equals(currentController, "Moderation", StringComparison.OrdinalIgnoreCase);
     var isDonation = string.Equals(currentController, "Donation", StringComparison.OrdinalIgnoreCase);
+    var isPlaces = string.Equals(currentController, "Places", StringComparison.OrdinalIgnoreCase);
     var isCategories = string.Equals(currentController, "Categories", StringComparison.OrdinalIgnoreCase);
 
     var pendingModerationCount = ViewData["PendingModerationCount"] is int preloadedCount
@@ -127,7 +128,11 @@
                         </a>
                     </li>
                     <li>
-                        <span class="admin-nav-link is-placeholder" aria-disabled="true">
+                        <a class="admin-nav-link"
+                           asp-area="Admin"
+                           asp-controller="Places"
+                           asp-action="Index"
+                           aria-current="@(isPlaces ? "page" : null)">
                             <span class="d-inline-flex align-items-center gap-2">
                                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                     <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
@@ -135,8 +140,7 @@
                                 </svg>
                                 <span>Địa điểm</span>
                             </span>
-                            <span class="admin-nav-badge">PR sau</span>
-                        </span>
+                        </a>
                     </li>
                     <li>
                         <a class="admin-nav-link"
