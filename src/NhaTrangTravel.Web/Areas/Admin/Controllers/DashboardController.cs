@@ -9,16 +9,16 @@ namespace NhaTrangTravel.Web.Areas.Admin.Controllers;
 /// </summary>
 public class DashboardController : AdminBaseController
 {
-    private readonly ITouristPostService _touristPostService;
+    private readonly IArticleService _articleService;
     private readonly IAdminPlaceService _adminPlaceService;
     private readonly ICategoryService _categoryService;
 
     public DashboardController(
-        ITouristPostService touristPostService,
+        IArticleService articleService,
         IAdminPlaceService adminPlaceService,
         ICategoryService categoryService)
     {
-        _touristPostService = touristPostService ?? throw new ArgumentNullException(nameof(touristPostService));
+        _articleService = articleService ?? throw new ArgumentNullException(nameof(articleService));
         _adminPlaceService = adminPlaceService ?? throw new ArgumentNullException(nameof(adminPlaceService));
         _categoryService = categoryService ?? throw new ArgumentNullException(nameof(categoryService));
     }
@@ -26,7 +26,7 @@ public class DashboardController : AdminBaseController
     [HttpGet]
     public async Task<IActionResult> Index(CancellationToken ct = default)
     {
-        var pendingCount = await _touristPostService.GetPendingCountAsync(ct);
+        var pendingCount = await _articleService.GetPendingCountAsync(ct);
         var totalPlaceCount = await _adminPlaceService.GetTotalCountAsync(ct);
         var categoryCount = await _categoryService.GetCountAsync(ct);
         ViewData["PendingModerationCount"] = pendingCount;

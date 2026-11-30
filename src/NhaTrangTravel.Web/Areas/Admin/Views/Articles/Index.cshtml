@@ -1,0 +1,159 @@
+@model NhaTrangTravel.Web.ViewModels.Admin.AdminArticleListViewModel
+@using NhaTrangTravel.Web.Models
+@{
+    ViewData["Title"] = "Duyệt bài viết cộng đồng";
+    var successMessage = TempData["ArticleModerationSuccess"] as string;
+    var warningMessage = TempData["ArticleModerationWarning"] as string;
+}
+
+<div class="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3 mb-4">
+    <div>
+        <h1 class="h3 fw-bold mb-1">Duyệt bài viết cộng đồng</h1>
+        <p class="text-muted mb-0">
+            Hiện có <span class="badge bg-warning text-dark">@Model.PendingCount</span> bài viết đang chờ duyệt.
+        </p>
+    </div>
+
+    <div class="btn-group" role="group" aria-label="Lọc theo trạng thái">
+        <a asp-area="Admin" asp-controller="Articles" asp-action="Index" asp-route-status="@ArticleStatuses.Pending"
+           class="btn btn-sm @(Model.StatusFilter == ArticleStatuses.Pending ? "btn-primary" : "btn-outline-primary")">
+            Chờ duyệt (@Model.PendingCount)
+        </a>
+        <a asp-area="Admin" asp-controller="Articles" asp-action="Index" asp-route-status="@ArticleStatuses.Approved"
+           class="btn btn-sm @(Model.StatusFilter == ArticleStatuses.Approved ? "btn-primary" : "btn-outline-primary")">
+            Đã duyệt
+        </a>
+        <a asp-area="Admin" asp-controller="Articles" asp-action="Index" asp-route-status="@ArticleStatuses.Rejected"
+           class="btn btn-sm @(Model.StatusFilter == ArticleStatuses.Rejected ? "btn-primary" : "btn-outline-primary")">
+            Đã từ chối
+        </a>
+        <a asp-area="Admin" asp-controller="Articles" asp-action="Index" asp-route-status="all"
+           class="btn btn-sm @(Model.StatusFilter == "all" ? "btn-primary" : "btn-outline-primary")">
+            Tất cả
+        </a>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert alert-success alert-dismissible fade show" role="alert">
+        @successMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(warningMessage))
+{
+    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+        @warningMessage
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Đóng"></button>
+    </div>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <div class="card border-0 shadow-sm text-center py-5">
+        <div class="card-body">
+            <h2 class="h5 fw-semibold mb-1">Không có bài viết nào</h2>
+            <p class="text-muted mb-0">Chưa có bài viết cộng đồng nào khớp bộ lọc hiện tại.</p>
+        </div>
+    </div>
+}
+else
+{
+    <div class="card border-0 shadow-sm">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th scope="col">Tiêu đề</th>
+                        <th scope="col">Tác giả</th>
+                        <th scope="col">Khu vực</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Ngày gửi</th>
+                        <th scope="col" class="text-end">Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <a asp-area="Admin" asp-controller="Articles" asp-action="Details" asp-route-id="@item.Id" class="fw-semibold text-decoration-none">
+                                    @item.Title
+                                </a>
+                                @if (!string.IsNullOrWhiteSpace(item.CategoryName))
+                                {
+                                    <div class="small text-muted">@item.CategoryName</div>
+                                }
+                            </td>
+                            <td>
+                                <div>@item.AuthorName</div>
+                                @if (!string.IsNullOrWhiteSpace(item.AuthorEmail))
+                                {
+                                    <div class="small text-muted">@item.AuthorEmail</div>
+                                }
+                            </td>
+                            <td>@item.RegionLabel</td>
+                            <td>
+                                @if (item.Status == ArticleStatuses.Approved)
+                                {
+                                    <span class="badge bg-success">Đã duyệt</span>
+                                }
+                                else if (item.Status == ArticleStatuses.Rejected)
+                                {
+                                    <span class="badge bg-danger">Đã từ chối</span>
+                                }
+                                else
+                                {
+                                    <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                                }
+                            </td>
+                            <td class="text-nowrap">@item.CreatedAt.ToString("dd/MM/yyyy HH:mm")</td>
+                            <td class="text-end text-nowrap">
+                                <a asp-area="Admin" asp-controller="Articles" asp-action="Details" asp-route-id="@item.Id" class="btn btn-sm btn-outline-secondary">
+                                    Xem
+                                </a>
+                                @if (item.Status != ArticleStatuses.Approved)
+                                {
+                                    <form asp-area="Admin" asp-controller="Articles" asp-action="Approve" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-success">Duyệt</button>
+                                    </form>
+                                }
+                                @if (item.Status != ArticleStatuses.Rejected)
+                                {
+                                    <form asp-area="Admin" asp-controller="Articles" asp-action="Reject" asp-route-id="@item.Id" method="post" class="d-inline">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit" class="btn btn-sm btn-outline-danger">Từ chối</button>
+                                    </form>
+                                }
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    @if (Model.TotalPages > 1)
+    {
+        <nav class="mt-4" aria-label="Phân trang duyệt bài">
+            <ul class="pagination justify-content-center">
+                @for (var p = 1; p <= Model.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Page ? "active" : "")">
+                        <a class="page-link"
+                           asp-area="Admin"
+                           asp-controller="Articles"
+                           asp-action="Index"
+                           asp-route-status="@Model.StatusFilter"
+                           asp-route-page="@p">
+                            @p
+                        </a>
+                    </li>
+                }
+            </ul>
+        </nav>
+    }
+}

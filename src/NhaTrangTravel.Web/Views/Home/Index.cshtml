@@ -207,35 +207,105 @@
     </div>
 </section>
 
-<!-- 4. CTA gửi bài đánh giá từ cộng đồng du khách -->
-<section class="py-5" aria-labelledby="community-review-heading">
+<!-- 4. Bài viết cộng đồng -->
+<section class="py-5" aria-labelledby="community-articles-heading">
     <div class="container">
-        <div class="community-placeholder-band">
-            <div class="row align-items-center gy-4">
-                <div class="col-lg-8">
-                    <span class="story-chapter-tag">Cộng đồng du khách</span>
-                    <h2 id="community-review-heading" class="h3 fw-bold mb-2">
-                        Chia sẻ trải nghiệm của bạn tại Nha Trang
-                    </h2>
-                    <p class="text-muted-token mb-0">
-                        Gửi bài đánh giá địa điểm kèm điểm sao và hình ảnh thực tế để giúp du khách khác lên kế hoạch dễ dàng hơn.
-                        Mọi bài viết đều được kiểm duyệt trước khi hiển thị công khai.
-                    </p>
-                </div>
-                <div class="col-lg-4 text-lg-end">
-                    <a asp-area=""
-                       asp-controller="Places"
-                       asp-action="SubmitReview"
-                       class="btn btn-accent">
-                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                        </svg>
-                        <span>Gửi bài giới thiệu</span>
-                    </a>
-                </div>
+        <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
+            <div>
+                <span class="story-chapter-tag">Bài viết cộng đồng</span>
+                <h2 id="community-articles-heading" class="h3 fw-bold mb-1">
+                    Trải nghiệm Nha Trang từ du khách
+                </h2>
+                <p class="text-muted-token mb-0">
+                    Những bài viết mới nhất và nổi bật đã được kiểm duyệt từ cộng đồng yêu thích Nha Trang.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                <a asp-area="" asp-controller="Articles" asp-action="Index" class="btn btn-outline-primary">
+                    Xem tất cả bài viết
+                </a>
+                <a asp-area="" asp-controller="Articles" asp-action="Create" class="btn btn-accent">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M12 20h9" />
+                        <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
+                    </svg>
+                    <span>Gửi bài giới thiệu</span>
+                </a>
             </div>
         </div>
+
+        @if (Model.CommunityArticles.Count > 0)
+        {
+            <div class="row g-4">
+                @foreach (var article in Model.CommunityArticles)
+                {
+                    <div class="col-12 col-md-6 col-lg-4">
+                        <article class="card h-100 border-0 shadow-sm overflow-hidden">
+                            @if (!string.IsNullOrWhiteSpace(article.ImageUrl))
+                            {
+                                <img src="@article.ImageUrl"
+                                     alt="@article.Title"
+                                     class="card-img-top object-fit-cover"
+                                     style="height: 190px;"
+                                     loading="lazy" />
+                            }
+                            <div class="card-body d-flex flex-column">
+                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                    @if (article.IsHot)
+                                    {
+                                        <span class="badge bg-danger">HOT</span>
+                                    }
+                                    @if (article.IsFeatured)
+                                    {
+                                        <span class="badge bg-warning text-dark">Nổi bật</span>
+                                    }
+                                    <span class="badge bg-secondary">@article.RegionLabel</span>
+                                </div>
+                                <h3 class="h5 card-title fw-bold mb-2">
+                                    <a asp-area=""
+                                       asp-controller="Articles"
+                                       asp-action="Details"
+                                       asp-route-slug="@article.Slug"
+                                       class="text-decoration-none text-reset stretched-link">
+                                        @article.Title
+                                    </a>
+                                </h3>
+                                @if (!string.IsNullOrWhiteSpace(article.Summary))
+                                {
+                                    <p class="card-text text-muted small flex-grow-1 mb-3">@article.Summary</p>
+                                }
+                                <div class="d-flex justify-content-between align-items-center text-muted small pt-2 border-top mt-auto">
+                                    <span>@article.AuthorName</span>
+                                    <time datetime="@article.CreatedAt.ToString("yyyy-MM-dd")">@article.CreatedAt.ToString("dd/MM/yyyy")</time>
+                                </div>
+                            </div>
+                        </article>
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="community-placeholder-band">
+                <div class="row align-items-center gy-4">
+                    <div class="col-lg-8">
+                        <h3 class="h4 fw-bold mb-2">Chia sẻ trải nghiệm của bạn tại Nha Trang</h3>
+                        <p class="text-muted-token mb-0">
+                            Hãy trở thành người đầu tiên gửi bài viết chia sẻ hành trình, ẩm thực và kinh nghiệm khám phá Nha Trang.
+                            Mọi bài viết đều được kiểm duyệt trước khi hiển thị công khai.
+                        </p>
+                    </div>
+                    <div class="col-lg-4 text-lg-end">
+                        <a asp-area=""
+                           asp-controller="Articles"
+                           asp-action="Create"
+                           class="btn btn-accent">
+                            <span>Đăng bài viết đầu tiên</span>
+                        </a>
+                    </div>
+                </div>
+            </div>
+        }
     </div>
 </section>
 

@@ -1,18 +1,18 @@
 @using NhaTrangTravel.Web.Services
-@* Inject ITouristPostService và IDonationService trực tiếp vào layout (chấp nhận được trong phạm vi đồ án) để hiển thị badge số lượng chờ xử lý ở mọi trang quản trị; ưu tiên tái sử dụng ViewData nếu controller đã nạp sẵn. *@
-@inject ITouristPostService TouristPostService
+@* Inject IArticleService và IDonationService trực tiếp vào layout (chấp nhận được trong phạm vi đồ án) để hiển thị badge số lượng chờ xử lý ở mọi trang quản trị; ưu tiên tái sử dụng ViewData nếu controller đã nạp sẵn. *@
+@inject IArticleService ArticleService
 @inject IDonationService DonationService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
-    var isModeration = string.Equals(currentController, "Moderation", StringComparison.OrdinalIgnoreCase);
+    var isModeration = string.Equals(currentController, "Articles", StringComparison.OrdinalIgnoreCase);
     var isDonation = string.Equals(currentController, "Donation", StringComparison.OrdinalIgnoreCase);
     var isPlaces = string.Equals(currentController, "Places", StringComparison.OrdinalIgnoreCase);
     var isCategories = string.Equals(currentController, "Categories", StringComparison.OrdinalIgnoreCase);
 
     var pendingModerationCount = ViewData["PendingModerationCount"] is int preloadedCount
         ? preloadedCount
-        : await TouristPostService.GetPendingCountAsync(Context.RequestAborted);
+        : await ArticleService.GetPendingCountAsync(Context.RequestAborted);
 
     var pendingDonationCount = ViewData["PendingDonationCount"] is int preloadedDonationCount
         ? preloadedDonationCount
@@ -95,7 +95,7 @@
                     <li>
                         <a class="admin-nav-link"
                            asp-area="Admin"
-                           asp-controller="Moderation"
+                           asp-controller="Articles"
                            asp-action="Index"
                            aria-current="@(isModeration ? "page" : null)">
                             <span class="d-inline-flex align-items-center gap-2">
