@@ -60,6 +60,8 @@ public class Place
 
     public User CreatedByUser { get; set; } = null!;
 
+    public ICollection<Review> Reviews { get; set; } = new List<Review>();
+
     /// <summary>
     /// Tạo bài review do khách du lịch gửi, luôn khóa cứng INV-4:
     /// <c>OwnerType = "tourist"</c>, <c>ApprovalStatus = "pending"</c>, <c>IsPublished = false</c>,

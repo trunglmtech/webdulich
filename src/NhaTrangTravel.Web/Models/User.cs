@@ -21,4 +21,8 @@ public class User
     public DateTime? UpdatedAt { get; set; }
 
     public ICollection<Place> Places { get; set; } = new List<Place>();
+
+    public ICollection<Article> Articles { get; set; } = new List<Article>();
+
+    public ICollection<Review> Reviews { get; set; } = new List<Review>();
 }
