@@ -12,7 +12,7 @@
                 <span class="story-chapter-tag">Đẩy tin nổi bật (HOT)</span>
                 <h1 id="admin-donation-heading" class="h3 fw-bold mb-1">Xác nhận yêu cầu ủng hộ</h1>
                 <p class="mb-0 text-muted-token">
-                    Đối chiếu mã tham chiếu chuyển khoản mô phỏng để xác nhận cộng tiền và gia hạn đẩy bài review lên trang đầu.
+                    Đối chiếu mã tham chiếu chuyển khoản mô phỏng để xác nhận cộng tiền và gia hạn đẩy bài viết cộng đồng lên trang đầu.
                 </p>
             </div>
             <div class="moderation-count-pill @(Model.TotalCount > 0 ? "is-pending" : "is-clear")"
@@ -80,8 +80,8 @@
             <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-ocean">
                 <span>Quay lại Dashboard</span>
             </a>
-            <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-ghost-ocean">
-                <span>Xem trang địa điểm công khai</span>
+            <a asp-area="" asp-controller="Articles" asp-action="Index" class="btn btn-ghost-ocean">
+                <span>Xem trang bài viết cộng đồng</span>
             </a>
         </div>
     </section>
@@ -112,13 +112,13 @@ else
                             </td>
                             <td>
                                 <a asp-area=""
-                                   asp-controller="Places"
+                                   asp-controller="Articles"
                                    asp-action="Details"
-                                   asp-route-id="@item.PlaceId"
+                                   asp-route-slug="@item.ArticleSlug"
                                    class="moderation-title-link fw-bold">
-                                    @item.PlaceName
+                                    @item.ArticleTitle
                                 </a>
-                                <div class="small text-muted-token">Mã bài #@item.PlaceId</div>
+                                <div class="small text-muted-token">Mã bài #@item.ArticleId</div>
                             </td>
                             <td class="text-nowrap">
                                 <span class="fw-bold text-foreground-token">@item.AmountLabel</span>
@@ -194,11 +194,11 @@ else
                 </div>
 
                 <a asp-area=""
-                   asp-controller="Places"
+                   asp-controller="Articles"
                    asp-action="Details"
-                   asp-route-id="@item.PlaceId"
+                   asp-route-slug="@item.ArticleSlug"
                    class="moderation-title-link fw-bold d-block mb-2">
-                    @item.PlaceName
+                    @item.ArticleTitle
                 </a>
 
                 <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small mb-3">
