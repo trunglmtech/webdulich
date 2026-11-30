@@ -1,0 +1,398 @@
+@model ModerationListViewModel
+@{
+    ViewData["Title"] = "Duyệt bài đánh giá";
+    var successMessage = TempData["ModerationSuccess"] as string;
+    var warningMessage = TempData["ModerationWarning"] as string;
+}
+
+<section class="mb-4" aria-labelledby="moderation-heading">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Kiểm duyệt cộng đồng</span>
+                <h1 id="moderation-heading" class="h3 fw-bold mb-1">Duyệt bài đánh giá từ du khách</h1>
+                <p class="mb-0 text-muted-token">
+                    Kiểm tra nội dung bài viết do khách gửi trước khi cho phép hiển thị công khai trên hệ thống.
+                </p>
+            </div>
+            <div class="moderation-count-pill @(Model.TotalCount > 0 ? "is-pending" : "is-clear")"
+                 role="status"
+                 aria-atomic="true">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                <span>@Model.TotalCount bài chờ duyệt</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert-ocean-success mb-4 d-flex align-items-start gap-2" role="status" aria-live="polite">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <div>@successMessage</div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(warningMessage))
+{
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>@warningMessage</div>
+    </div>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <section class="empty-state-card" aria-labelledby="empty-moderation-heading">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+        </div>
+        <h2 id="empty-moderation-heading" class="h4 fw-bold mb-2">Không có bài nào chờ duyệt</h2>
+        <p class="text-muted-token mb-4">
+            Tất cả bài đánh giá do du khách gửi đã được xử lý. Bài viết mới sẽ xuất hiện tại đây ngay khi du khách gửi lên.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-ocean">
+                <span>Quay lại Dashboard</span>
+            </a>
+            <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-ghost-ocean">
+                <span>Xem trang địa điểm công khai</span>
+            </a>
+        </div>
+    </section>
+}
+else
+{
+    <!-- Desktop & Tablet Table (>= 768px) -->
+    <section class="moderation-table-panel d-none d-md-block" aria-label="Danh sách bài đánh giá chờ duyệt">
+        <div class="table-responsive">
+            <table class="table moderation-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Bài viết</th>
+                        <th scope="col">Người gửi</th>
+                        <th scope="col">Khu vực &amp; Danh mục</th>
+                        <th scope="col">Đánh giá</th>
+                        <th scope="col">Ngày gửi (UTC+7)</th>
+                        <th scope="col" class="text-end">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    <div class="moderation-thumb-wrap flex-shrink-0">
+                                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                        {
+                                            <img src="@item.ImageUrl"
+                                                 alt="Ảnh thu nhỏ bài @item.Title"
+                                                 class="moderation-thumb-img"
+                                                 loading="lazy" />
+                                        }
+                                        else
+                                        {
+                                            <div class="moderation-thumb-placeholder" aria-hidden="true">
+                                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                                                    <circle cx="8.5" cy="8.5" r="1.5" />
+                                                    <polyline points="21 15 16 10 5 21" />
+                                                </svg>
+                                            </div>
+                                        }
+                                    </div>
+                                    <div class="min-w-0">
+                                        <a asp-area="Admin"
+                                           asp-controller="Moderation"
+                                           asp-action="Details"
+                                           asp-route-id="@item.Id"
+                                           class="moderation-title-link fw-bold">
+                                            @item.Title
+                                        </a>
+                                        <div class="small text-muted-token">Mã bài #@item.Id</div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="fw-semibold text-foreground-token">@item.AuthorName</div>
+                                @if (!string.IsNullOrWhiteSpace(item.AuthorEmail))
+                                {
+                                    <div class="small text-muted-token text-break">@item.AuthorEmail</div>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    <span class="place-badge place-badge-region">@item.RegionLabel</span>
+                                    <span class="place-badge place-badge-category">@item.CategoryName</span>
+                                </div>
+                            </td>
+                            <td>
+                                @if (item.Rating.HasValue)
+                                {
+                                    <span class="place-rating-pill" aria-label="Đánh giá @item.Rating trên 5 sao">
+                                        <svg class="ui-icon ui-icon-sm star-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                        </svg>
+                                        <span>@item.Rating / 5</span>
+                                    </span>
+                                }
+                                else
+                                {
+                                    <span class="small text-muted-token">Chưa có</span>
+                                }
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="small fw-semibold text-foreground-token">@item.SubmittedAtVietnamText</span>
+                            </td>
+                            <td>
+                                <div class="moderation-actions justify-content-end">
+                                    <a asp-area="Admin"
+                                       asp-controller="Moderation"
+                                       asp-action="Details"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-outline-ocean btn-sm"
+                                       aria-label="Xem chi tiết bài @item.Title">
+                                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z" />
+                                            <circle cx="12" cy="12" r="3" />
+                                        </svg>
+                                        <span>Xem</span>
+                                    </a>
+
+                                    <form asp-area="Admin"
+                                          asp-controller="Moderation"
+                                          asp-action="Approve"
+                                          asp-route-id="@item.Id"
+                                          method="post"
+                                          asp-antiforgery="false"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Xác nhận duyệt bài đánh giá này và cho phép hiển thị công khai?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="btn btn-primary btn-sm"
+                                                aria-label="Duyệt bài @item.Title">
+                                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <polyline points="20 6 9 17 4 12" />
+                                            </svg>
+                                            <span>Duyệt</span>
+                                        </button>
+                                    </form>
+
+                                    <form asp-area="Admin"
+                                          asp-controller="Moderation"
+                                          asp-action="Reject"
+                                          asp-route-id="@item.Id"
+                                          method="post"
+                                          asp-antiforgery="false"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Xác nhận từ chối bài đánh giá này? Bài viết sẽ không hiển thị công khai.');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="btn btn-danger btn-sm"
+                                                aria-label="Từ chối bài @item.Title">
+                                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <line x1="18" y1="6" x2="6" y2="18" />
+                                                <line x1="6" y1="6" x2="18" y2="18" />
+                                            </svg>
+                                            <span>Từ chối</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Mobile Card List (< 768px) — Zero horizontal overflow at 375px -->
+    <section class="d-md-none d-flex flex-column gap-3" aria-label="Danh sách bài đánh giá chờ duyệt trên di động">
+        @foreach (var item in Model.Items)
+        {
+            <article class="moderation-mobile-card">
+                <div class="d-flex align-items-start gap-3 mb-3">
+                    <div class="moderation-thumb-wrap flex-shrink-0">
+                        @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                        {
+                            <img src="@item.ImageUrl"
+                                 alt="Ảnh thu nhỏ bài @item.Title"
+                                 class="moderation-thumb-img"
+                                 loading="lazy" />
+                        }
+                        else
+                        {
+                            <div class="moderation-thumb-placeholder" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                                    <circle cx="8.5" cy="8.5" r="1.5" />
+                                    <polyline points="21 15 16 10 5 21" />
+                                </svg>
+                            </div>
+                        }
+                    </div>
+                    <div class="min-w-0 flex-grow-1">
+                        <a asp-area="Admin"
+                           asp-controller="Moderation"
+                           asp-action="Details"
+                           asp-route-id="@item.Id"
+                           class="moderation-title-link fw-bold">
+                            @item.Title
+                        </a>
+                        <div class="small text-muted-token mt-1">
+                            Bởi <strong class="text-foreground-token">@item.AuthorName</strong> &middot; @item.SubmittedAtVietnamText
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+                    <span class="place-badge place-badge-region">@item.RegionLabel</span>
+                    <span class="place-badge place-badge-category">@item.CategoryName</span>
+                    @if (item.Rating.HasValue)
+                    {
+                        <span class="place-rating-pill" aria-label="Đánh giá @item.Rating trên 5 sao">
+                            <svg class="ui-icon ui-icon-sm star-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                            </svg>
+                            <span>@item.Rating / 5</span>
+                        </span>
+                    }
+                </div>
+
+                <div class="moderation-mobile-actions">
+                    <a asp-area="Admin"
+                       asp-controller="Moderation"
+                       asp-action="Details"
+                       asp-route-id="@item.Id"
+                       class="btn btn-outline-ocean btn-sm">
+                        <span>Xem</span>
+                    </a>
+
+                    <form asp-area="Admin"
+                          asp-controller="Moderation"
+                          asp-action="Approve"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          asp-antiforgery="false"
+                          onsubmit="return confirm('Xác nhận duyệt bài đánh giá này và cho phép hiển thị công khai?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <span>Duyệt</span>
+                        </button>
+                    </form>
+
+                    <form asp-area="Admin"
+                          asp-controller="Moderation"
+                          asp-action="Reject"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          asp-antiforgery="false"
+                          onsubmit="return confirm('Xác nhận từ chối bài đánh giá này? Bài viết sẽ không hiển thị công khai.');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger btn-sm w-100">
+                            <span>Từ chối</span>
+                        </button>
+                    </form>
+                </div>
+            </article>
+        }
+    </section>
+
+    @if (Model.TotalPages > 1)
+    {
+        var startPage = Math.Max(1, Model.Page - 2);
+        var endPage = Math.Min(Model.TotalPages, Model.Page + 2);
+
+        <nav aria-label="Phân trang danh sách bài chờ duyệt" class="place-pagination-nav mt-4">
+            <ul class="pagination place-pagination justify-content-center flex-wrap gap-2 mb-0">
+                <li class="page-item @(Model.HasPrevious ? string.Empty : "disabled")">
+                    @if (Model.HasPrevious)
+                    {
+                        <a class="page-link place-page-link"
+                           asp-area="Admin"
+                           asp-controller="Moderation"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page - 1)"
+                           rel="prev"
+                           aria-label="Trang trước">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 18 9 12 15 6" />
+                            </svg>
+                            <span>Trước</span>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="page-link place-page-link is-disabled" aria-disabled="true">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="15 18 9 12 15 6" />
+                            </svg>
+                            <span>Trước</span>
+                        </span>
+                    }
+                </li>
+
+                @for (var p = startPage; p <= endPage; p++)
+                {
+                    var isCurrent = p == Model.Page;
+                    <li class="page-item @(isCurrent ? "active" : string.Empty)">
+                        @if (isCurrent)
+                        {
+                            <span class="page-link place-page-link is-current" aria-current="page">@p</span>
+                        }
+                        else
+                        {
+                            <a class="page-link place-page-link"
+                               asp-area="Admin"
+                               asp-controller="Moderation"
+                               asp-action="Index"
+                               asp-route-page="@p"
+                               aria-label="Trang @p">@p</a>
+                        }
+                    </li>
+                }
+
+                <li class="page-item @(Model.HasNext ? string.Empty : "disabled")">
+                    @if (Model.HasNext)
+                    {
+                        <a class="page-link place-page-link"
+                           asp-area="Admin"
+                           asp-controller="Moderation"
+                           asp-action="Index"
+                           asp-route-page="@(Model.Page + 1)"
+                           rel="next"
+                           aria-label="Trang sau">
+                            <span>Sau</span>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6" />
+                            </svg>
+                        </a>
+                    }
+                    else
+                    {
+                        <span class="page-link place-page-link is-disabled" aria-disabled="true">
+                            <span>Sau</span>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="9 18 15 12 9 6" />
+                            </svg>
+                        </span>
+                    }
+                </li>
+            </ul>
+        </nav>
+    }
+}

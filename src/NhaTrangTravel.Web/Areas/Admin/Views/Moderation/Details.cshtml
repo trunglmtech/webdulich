@@ -1,0 +1,225 @@
+@model ModerationDetailViewModel
+@{
+    ViewData["Title"] = $"Chi tiết kiểm duyệt: {Model.Title}";
+    var statusBadgeClass = Model.ApprovalStatus switch
+    {
+        ApprovalStatuses.Approved => "moderation-status-approved",
+        ApprovalStatuses.Rejected => "moderation-status-rejected",
+        _ => "moderation-status-pending"
+    };
+}
+
+<nav aria-label="Đường dẫn điều hướng quản trị" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Dashboard</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="Admin" asp-controller="Moderation" asp-action="Index">Duyệt bài</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Bài #@Model.Id</li>
+    </ol>
+</nav>
+
+<div class="row g-4">
+    <!-- Nội dung chính & hình ảnh bài viết -->
+    <div class="col-lg-8">
+        <article class="place-detail-card">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                    <span class="moderation-status-badge @statusBadgeClass">
+                        @Model.StatusLabel
+                    </span>
+                    <span class="place-badge @(Model.IsPublished ? "place-badge-tourist" : "place-badge-region")">
+                        @(Model.IsPublished ? "Đang hiển thị công khai" : "Đang ẩn công khai")
+                    </span>
+                </div>
+                <span class="small text-muted-token fw-semibold">Mã bài #@Model.Id</span>
+            </div>
+
+            <h1 class="h2 fw-bold text-foreground-token mb-3 text-break">@Model.Title</h1>
+
+            @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+            {
+                <div class="place-detail-hero mb-4">
+                    <img src="@Model.ImageUrl"
+                         alt="Ảnh minh họa bài đánh giá @Model.Title do @Model.AuthorName gửi"
+                         class="place-detail-img" />
+                </div>
+            }
+
+            <section aria-labelledby="moderation-content-heading">
+                <h2 id="moderation-content-heading" class="h5 fw-bold mb-3">Nội dung bài đánh giá</h2>
+                @* Razor tự động HTML-encode @Model.Content để ngăn Stored XSS; tuyệt đối không dùng @Html.Raw *@
+                <div class="moderation-content-body">@Model.Content</div>
+            </section>
+        </article>
+    </div>
+
+    <!-- Thông tin người gửi & hành động duyệt / từ chối -->
+    <aside class="col-lg-4" aria-label="Thông tin người gửi và thao tác kiểm duyệt">
+        <div class="place-info-card mb-4">
+            <h2 class="h5 fw-bold mb-3">Thông tin người gửi</h2>
+
+            <dl class="place-info-list mb-0">
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M20 21a8 8 0 0 0-16 0" />
+                            <circle cx="12" cy="7" r="4" />
+                        </svg>
+                        <span>Tên khách</span>
+                    </dt>
+                    <dd>@Model.AuthorName</dd>
+                </div>
+
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z" />
+                            <polyline points="22,6 12,13 2,6" />
+                        </svg>
+                        <span>Email</span>
+                    </dt>
+                    <dd>@(string.IsNullOrWhiteSpace(Model.AuthorEmail) ? "Không cung cấp" : Model.AuthorEmail)</dd>
+                </div>
+
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10" />
+                            <polyline points="12 6 12 12 16 14" />
+                        </svg>
+                        <span>Ngày gửi (UTC+7)</span>
+                    </dt>
+                    <dd>@Model.SubmittedAtVietnamText</dd>
+                </div>
+
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                            <circle cx="12" cy="10" r="3" />
+                        </svg>
+                        <span>Khu vực</span>
+                    </dt>
+                    <dd>@Model.RegionLabel</dd>
+                </div>
+
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <rect x="3" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="3" width="7" height="7" rx="1" />
+                            <rect x="14" y="14" width="7" height="7" rx="1" />
+                            <rect x="3" y="14" width="7" height="7" rx="1" />
+                        </svg>
+                        <span>Danh mục</span>
+                    </dt>
+                    <dd>@Model.CategoryName</dd>
+                </div>
+
+                <div class="place-info-row">
+                    <dt>
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                        <span>Điểm đánh giá</span>
+                    </dt>
+                    <dd>
+                        @if (Model.Rating.HasValue)
+                        {
+                            <div class="place-rating-stars" aria-label="Đánh giá @Model.Rating trên 5 sao">
+                                @for (var star = 1; star <= 5; star++)
+                                {
+                                    var filled = star <= Model.Rating.Value;
+                                    <svg class="ui-icon ui-icon-sm @(filled ? "star-filled" : "star-empty")"
+                                         viewBox="0 0 24 24"
+                                         fill="@(filled ? "currentColor" : "none")"
+                                         stroke="currentColor"
+                                         stroke-width="1.8"
+                                         stroke-linecap="round"
+                                         stroke-linejoin="round"
+                                         aria-hidden="true">
+                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                    </svg>
+                                }
+                                <span class="place-rating-value">@Model.Rating / 5</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <span class="text-muted-token">Không có đánh giá</span>
+                        }
+                    </dd>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(Model.UpdatedAtVietnamText))
+                {
+                    <div class="place-info-row">
+                        <dt>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <polyline points="23 4 23 10 17 10" />
+                                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                            </svg>
+                            <span>Cập nhật gần nhất</span>
+                        </dt>
+                        <dd>@Model.UpdatedAtVietnamText</dd>
+                    </div>
+                }
+            </dl>
+        </div>
+
+        <div class="place-info-card">
+            <h2 class="h5 fw-bold mb-2">Quyết định kiểm duyệt</h2>
+            <p class="small text-muted-token mb-3">
+                Duyệt bài sẽ công khai nội dung ngay lập tức trên trang địa điểm. Từ chối sẽ ẩn bài viết khỏi công khai.
+            </p>
+
+            <div class="d-grid gap-2">
+                <form asp-area="Admin"
+                      asp-controller="Moderation"
+                      asp-action="Approve"
+                      asp-route-id="@Model.Id"
+                      method="post"
+                      asp-antiforgery="false"
+                      onsubmit="return confirm('Xác nhận duyệt bài đánh giá này và cho phép hiển thị công khai?');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-primary w-100">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polyline points="20 6 9 17 4 12" />
+                        </svg>
+                        <span>Duyệt bài</span>
+                    </button>
+                </form>
+
+                <form asp-area="Admin"
+                      asp-controller="Moderation"
+                      asp-action="Reject"
+                      asp-route-id="@Model.Id"
+                      method="post"
+                      asp-antiforgery="false"
+                      onsubmit="return confirm('Xác nhận từ chối bài đánh giá này? Bài viết sẽ không hiển thị công khai.');">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-danger w-100">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <line x1="18" y1="6" x2="6" y2="18" />
+                            <line x1="6" y1="6" x2="18" y2="18" />
+                        </svg>
+                        <span>Từ chối</span>
+                    </button>
+                </form>
+
+                <a asp-area="Admin"
+                   asp-controller="Moderation"
+                   asp-action="Index"
+                   class="btn btn-outline-ocean w-100">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="15 18 9 12 15 6" />
+                    </svg>
+                    <span>Quay lại danh sách</span>
+                </a>
+            </div>
+        </div>
+    </aside>
+</div>
