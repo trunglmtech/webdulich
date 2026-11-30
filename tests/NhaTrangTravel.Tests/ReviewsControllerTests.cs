@@ -312,6 +312,105 @@ public class ReviewsControllerTests
         Assert.Equal(HttpStatusCode.TooManyRequests, eleventh.StatusCode);
     }
 
+    [Fact]
+    public async Task Post_Delete_OwnReviewViaDifferentPlaceRoute_IsBlockedAndPreservesRecord()
+    {
+        using var factory = new ReviewsTestFactory(authenticatedUserId: 1);
+        var (placeId, otherPlaceId, user1Id, _) = await SeedAsync(factory);
+
+        int reviewId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var review = new Review
+            {
+                PlaceId = placeId,
+                UserId = user1Id,
+                Rating = 5,
+                Comment = "Đánh giá thuộc địa điểm gốc",
+                CreatedAt = DateTime.UtcNow
+            };
+            db.Reviews.Add(review);
+            await db.SaveChangesAsync();
+            reviewId = review.Id;
+        }
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync($"/dia-diem/{placeId}")).Content.ReadAsStringAsync());
+
+        var response = await client.PostAsync(
+            $"/dia-diem/{otherPlaceId}/danh-gia/{reviewId}/xoa",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["__RequestVerificationToken"] = token
+            }));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+
+        using (var verifyScope = factory.Services.CreateScope())
+        {
+            var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.True(await db.Reviews.AnyAsync(r => r.Id == reviewId));
+        }
+    }
+
+    [Fact]
+    public async Task Post_Submit_WithoutAntiforgeryToken_Returns400AndDoesNotPersist()
+    {
+        using var factory = new ReviewsTestFactory(authenticatedUserId: 1);
+        var (placeId, _, _, _) = await SeedAsync(factory);
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var response = await client.PostAsync(
+            $"/dia-diem/{placeId}/danh-gia",
+            new FormUrlEncodedContent(new Dictionary<string, string>
+            {
+                ["Rating"] = "5",
+                ["Comment"] = "Thiếu token chống CSRF"
+            }));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Empty(db.Reviews);
+    }
+
+    [Fact]
+    public async Task Post_Delete_WithoutAntiforgeryToken_Returns400AndPreservesRecord()
+    {
+        using var factory = new ReviewsTestFactory(authenticatedUserId: 1);
+        var (placeId, _, user1Id, _) = await SeedAsync(factory);
+
+        int reviewId;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var review = new Review
+            {
+                PlaceId = placeId,
+                UserId = user1Id,
+                Rating = 4,
+                Comment = "Không được xóa khi thiếu antiforgery token",
+                CreatedAt = DateTime.UtcNow
+            };
+            db.Reviews.Add(review);
+            await db.SaveChangesAsync();
+            reviewId = review.Id;
+        }
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.PostAsync(
+            $"/dia-diem/{placeId}/danh-gia/{reviewId}/xoa",
+            new FormUrlEncodedContent(new Dictionary<string, string>()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        using var verifyScope = factory.Services.CreateScope();
+        var verifyDb = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.True(await verifyDb.Reviews.AnyAsync(r => r.Id == reviewId));
+    }
+
     private sealed class ReviewsTestFactory : WebApplicationFactory<Program>
     {
         private readonly string _dbName = Guid.NewGuid().ToString("N");
