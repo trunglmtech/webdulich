@@ -1,3 +1,6 @@
+using NhaTrangTravel.Web.Models;
+using NhaTrangTravel.Web.Services;
+
 namespace NhaTrangTravel.Web.ViewModels.Places;
 
 public sealed class PlaceDetailViewModel
@@ -51,4 +54,12 @@ public sealed class PlaceDetailViewModel
     public decimal DonationTotal { get; init; }
 
     public bool CanDonate { get; init; }
+
+    public IReadOnlyList<PlaceReviewItem> Reviews { get; init; } = Array.Empty<PlaceReviewItem>();
+
+    public double? AverageRating { get; init; }
+
+    public int ReviewCount { get; init; }
+
+    public Review? MyReview { get; init; }
 }
