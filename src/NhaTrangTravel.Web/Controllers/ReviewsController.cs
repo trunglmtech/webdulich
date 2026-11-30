@@ -78,7 +78,7 @@ public class ReviewsController : Controller
             return Challenge();
         }
 
-        var deleted = await _reviewService.DeleteOwnAsync(reviewId, userId.Value, ct);
+        var deleted = await _reviewService.DeleteOwnAsync(placeId, reviewId, userId.Value, ct);
         if (deleted)
         {
             TempData["ReviewSuccess"] = "Đã xóa đánh giá của bạn.";

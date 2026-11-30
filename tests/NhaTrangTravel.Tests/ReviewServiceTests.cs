@@ -181,11 +181,15 @@ public class ReviewServiceTests
         var created = await service.CreateOrUpdateAsync(place.Id, user1.Id, 5, "Đánh giá của user1");
         var reviewId = created.Review!.Id;
 
-        var otherUserDelete = await service.DeleteOwnAsync(reviewId, user2.Id);
+        var otherUserDelete = await service.DeleteOwnAsync(place.Id, reviewId, user2.Id);
         Assert.False(otherUserDelete);
         Assert.Equal(1, await db.Reviews.CountAsync());
 
-        var ownDelete = await service.DeleteOwnAsync(reviewId, user1.Id);
+        var wrongPlaceDelete = await service.DeleteOwnAsync(place.Id + 999, reviewId, user1.Id);
+        Assert.False(wrongPlaceDelete);
+        Assert.Equal(1, await db.Reviews.CountAsync());
+
+        var ownDelete = await service.DeleteOwnAsync(place.Id, reviewId, user1.Id);
         Assert.True(ownDelete);
         Assert.Equal(0, await db.Reviews.CountAsync());
     }

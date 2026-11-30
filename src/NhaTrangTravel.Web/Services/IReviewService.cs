@@ -75,6 +75,7 @@ public interface IReviewService
         CancellationToken ct = default);
 
     Task<bool> DeleteOwnAsync(
+        int placeId,
         int reviewId,
         int userId,
         CancellationToken ct = default);

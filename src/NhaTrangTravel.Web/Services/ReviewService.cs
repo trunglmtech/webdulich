@@ -246,24 +246,26 @@ public sealed class ReviewService : IReviewService
     }
 
     public async Task<bool> DeleteOwnAsync(
+        int placeId,
         int reviewId,
         int userId,
         CancellationToken ct = default)
     {
-        if (reviewId <= 0 || userId <= 0)
+        if (placeId <= 0 || reviewId <= 0 || userId <= 0)
         {
             return false;
         }
 
         var review = await _dbContext.Reviews
-            .FirstOrDefaultAsync(r => r.Id == reviewId && r.UserId == userId, ct);
+            .FirstOrDefaultAsync(
+                r => r.Id == reviewId && r.PlaceId == placeId && r.UserId == userId,
+                ct);
 
         if (review is null)
         {
             return false;
         }
 
-        var placeId = review.PlaceId;
         var rating = review.Rating;
 
         _dbContext.Reviews.Remove(review);
