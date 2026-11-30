@@ -1,7 +1,14 @@
 @using NhaTrangTravel.Web.Services
+@* Inject ITouristPostService trực tiếp vào layout (chấp nhận được trong phạm vi đồ án) để hiển thị badge số bài chờ duyệt ở mọi trang quản trị; ưu tiên tái sử dụng ViewData["PendingModerationCount"] nếu controller đã truy vấn sẵn. *@
+@inject ITouristPostService TouristPostService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
+    var isModeration = string.Equals(currentController, "Moderation", StringComparison.OrdinalIgnoreCase);
+
+    var pendingModerationCount = ViewData["PendingModerationCount"] is int preloadedCount
+        ? preloadedCount
+        : await TouristPostService.GetPendingCountAsync(Context.RequestAborted);
 
     var fullNameClaim = User.FindFirst(AuthClaimsFactory.FullNameClaimType)?.Value;
     var displayName = !string.IsNullOrWhiteSpace(fullNameClaim)
@@ -77,6 +84,24 @@
 
                 <div class="admin-nav-section-label">Quản lý nội dung</div>
                 <ul class="admin-nav-list">
+                    <li>
+                        <a class="admin-nav-link"
+                           asp-area="Admin"
+                           asp-controller="Moderation"
+                           asp-action="Index"
+                           aria-current="@(isModeration ? "page" : null)">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M9 11l3 3L22 4" />
+                                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                                </svg>
+                                <span>Duyệt bài</span>
+                            </span>
+                            <span class="admin-nav-badge @(pendingModerationCount > 0 ? "is-alert" : string.Empty)">
+                                @pendingModerationCount<span class="visually-hidden"> bài chờ duyệt</span>
+                            </span>
+                        </a>
+                    </li>
                     <li>
                         <span class="admin-nav-link is-placeholder" aria-disabled="true">
                             <span class="d-inline-flex align-items-center gap-2">

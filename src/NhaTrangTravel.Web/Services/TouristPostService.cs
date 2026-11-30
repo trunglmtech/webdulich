@@ -1,5 +1,6 @@
 using System.ComponentModel.DataAnnotations;
 using System.Text.RegularExpressions;
+using Microsoft.AspNetCore.Http;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -10,13 +11,14 @@ using NhaTrangTravel.Web.ViewModels.Places;
 namespace NhaTrangTravel.Web.Services;
 
 /// <summary>
-/// Tiếp nhận bài review địa điểm do khách du lịch gửi (UC-13).
+/// Tiếp nhận và kiểm duyệt bài review địa điểm do khách du lịch gửi (UC-13, UC-14).
 /// Luôn khởi tạo thực thể qua <see cref="Place.CreateTouristReview"/> để khóa cứng bất biến INV-4
 /// (<c>OwnerType = "tourist"</c>, <c>ApprovalStatus = "pending"</c>, <c>IsPublished = false</c>).
 /// </summary>
 public sealed partial class TouristPostService : ITouristPostService
 {
     public const int MaxSlugRetryAttempts = 3;
+    public const int MaxModerationPageSize = 50;
     private const int SummaryMaxLength = 300;
     private static readonly EmailAddressAttribute EmailValidator = new();
 
@@ -26,14 +28,16 @@ public sealed partial class TouristPostService : ITouristPostService
     private readonly ILogger<TouristPostService> _logger;
     private readonly Func<CancellationToken, Task<int>> _saveChangesAsync;
     private readonly Func<DbUpdateException, bool> _isSlugUniqueViolation;
+    private readonly IHttpContextAccessor? _httpContextAccessor;
 
     [ActivatorUtilitiesConstructor]
     public TouristPostService(
         ApplicationDbContext db,
         ISlugService slugService,
         IFileUploadService fileUploadService,
-        ILogger<TouristPostService> logger)
-        : this(db, slugService, fileUploadService, logger, null, null)
+        ILogger<TouristPostService> logger,
+        IHttpContextAccessor? httpContextAccessor = null)
+        : this(db, slugService, fileUploadService, logger, null, null, httpContextAccessor)
     {
     }
 
@@ -43,7 +47,8 @@ public sealed partial class TouristPostService : ITouristPostService
         IFileUploadService fileUploadService,
         ILogger<TouristPostService> logger,
         Func<CancellationToken, Task<int>>? saveChangesAsync,
-        Func<DbUpdateException, bool>? isSlugUniqueViolation)
+        Func<DbUpdateException, bool>? isSlugUniqueViolation,
+        IHttpContextAccessor? httpContextAccessor = null)
     {
         _db = db ?? throw new ArgumentNullException(nameof(db));
         _slugService = slugService ?? throw new ArgumentNullException(nameof(slugService));
@@ -51,6 +56,7 @@ public sealed partial class TouristPostService : ITouristPostService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _saveChangesAsync = saveChangesAsync ?? (ct => _db.SaveChangesAsync(ct));
         _isSlugUniqueViolation = isSlugUniqueViolation ?? IsSlugUniqueConstraintViolation;
+        _httpContextAccessor = httpContextAccessor;
     }
 
     public async Task<int> SubmitAsync(SubmitReviewViewModel model, string? userId, CancellationToken ct = default)
@@ -192,6 +198,139 @@ public sealed partial class TouristPostService : ITouristPostService
 
             throw;
         }
+    }
+
+    public async Task<PagedResult<Place>> GetPendingAsync(int page, int pageSize, CancellationToken ct = default)
+    {
+        var normalizedPage = Math.Max(page, 1);
+        var normalizedPageSize = Math.Clamp(pageSize, 1, MaxModerationPageSize);
+
+        var query = _db.Places
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .Where(p => p.OwnerType == OwnerTypes.Tourist && p.ApprovalStatus == ApprovalStatuses.Pending);
+
+        var totalCount = await query.CountAsync(ct);
+        var skip = (long)(normalizedPage - 1) * normalizedPageSize;
+        if (skip >= totalCount)
+        {
+            return new PagedResult<Place>(Array.Empty<Place>(), totalCount, normalizedPage, normalizedPageSize);
+        }
+
+        var items = await query
+            .OrderByDescending(p => p.CreatedAt)
+            .ThenByDescending(p => p.Id)
+            .Skip((int)skip)
+            .Take(normalizedPageSize)
+            .ToListAsync(ct);
+
+        return new PagedResult<Place>(items, totalCount, normalizedPage, normalizedPageSize);
+    }
+
+    public Task<int> GetPendingCountAsync(CancellationToken ct = default)
+    {
+        return _db.Places
+            .AsNoTracking()
+            .CountAsync(p => p.OwnerType == OwnerTypes.Tourist && p.ApprovalStatus == ApprovalStatuses.Pending, ct);
+    }
+
+    public Task<Place?> GetForModerationAsync(int id, CancellationToken ct = default)
+    {
+        return _db.Places
+            .AsNoTracking()
+            .Include(p => p.Category)
+            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerType == OwnerTypes.Tourist, ct);
+    }
+
+    public async Task<bool> ApproveAsync(int id, CancellationToken ct = default)
+    {
+        var place = await _db.Places
+            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerType == OwnerTypes.Tourist, ct);
+
+        if (place is null)
+        {
+            return false;
+        }
+
+        var moderator = GetCurrentModeratorName();
+        var previousStatus = place.ApprovalStatus;
+
+        if (string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.Ordinal)
+            && place.IsPublished)
+        {
+            _logger.LogInformation(
+                "Moderation approve skipped (already approved): PlaceId={PlaceId}, Admin={Admin}, Status={PreviousStatus}->{NewStatus}.",
+                place.Id,
+                moderator,
+                previousStatus,
+                place.ApprovalStatus);
+            return true;
+        }
+
+        // Đặt ĐỒNG THỜI ApprovalStatus = approved VÀ IsPublished = true trong một lần lưu
+        // để giữ nguyên bất biến INV-3 / CK_Places_PublishedRequiresApproved.
+        place.ApprovalStatus = ApprovalStatuses.Approved;
+        place.IsPublished = true;
+        place.UpdatedAt = DateTime.UtcNow;
+
+        await _saveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Moderation approved tourist post: PlaceId={PlaceId}, Admin={Admin}, Status={PreviousStatus}->{NewStatus}.",
+            place.Id,
+            moderator,
+            previousStatus,
+            place.ApprovalStatus);
+
+        return true;
+    }
+
+    public async Task<bool> RejectAsync(int id, CancellationToken ct = default)
+    {
+        var place = await _db.Places
+            .FirstOrDefaultAsync(p => p.Id == id && p.OwnerType == OwnerTypes.Tourist, ct);
+
+        if (place is null)
+        {
+            return false;
+        }
+
+        var moderator = GetCurrentModeratorName();
+        var previousStatus = place.ApprovalStatus;
+
+        if (string.Equals(place.ApprovalStatus, ApprovalStatuses.Rejected, StringComparison.Ordinal)
+            && !place.IsPublished)
+        {
+            _logger.LogInformation(
+                "Moderation reject skipped (already rejected): PlaceId={PlaceId}, Admin={Admin}, Status={PreviousStatus}->{NewStatus}.",
+                place.Id,
+                moderator,
+                previousStatus,
+                place.ApprovalStatus);
+            return true;
+        }
+
+        // Đặt ĐỒNG THỜI ApprovalStatus = rejected VÀ IsPublished = false trong một lần lưu (INV-5).
+        place.ApprovalStatus = ApprovalStatuses.Rejected;
+        place.IsPublished = false;
+        place.UpdatedAt = DateTime.UtcNow;
+
+        await _saveChangesAsync(ct);
+
+        _logger.LogInformation(
+            "Moderation rejected tourist post: PlaceId={PlaceId}, Admin={Admin}, Status={PreviousStatus}->{NewStatus}.",
+            place.Id,
+            moderator,
+            previousStatus,
+            place.ApprovalStatus);
+
+        return true;
+    }
+
+    private string GetCurrentModeratorName()
+    {
+        var name = _httpContextAccessor?.HttpContext?.User?.Identity?.Name;
+        return string.IsNullOrWhiteSpace(name) ? "system" : name;
     }
 
     private async Task SaveWithSlugRetryAsync(Place place, string baseSlug, CancellationToken ct)
