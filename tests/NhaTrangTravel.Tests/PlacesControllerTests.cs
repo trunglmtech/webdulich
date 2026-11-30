@@ -398,10 +398,8 @@ public class PlacesControllerTests
         var html = await ReadDecodedHtmlAsync(response);
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        // Cả bài đang boost (IsFeatured = false) lẫn bài IsFeatured = true đều xuất hiện trên Trang chủ
-        Assert.Contains("Tháp Bà Ponagar Đẩy Tin", html);
+        // Địa điểm nổi bật (IsFeatured = true) xuất hiện trên Trang chủ
         Assert.Contains("Vịnh Nha Trang Trung Tâm", html);
-        Assert.Contains("HOT", html);
 
         // 4 khối khu vực dẫn tới /dia-diem?region=...
         Assert.Contains("region=nha-trang", html);
@@ -505,7 +503,7 @@ public class PlacesControllerTests
             categories: new[] { new NhaTrangTravel.Web.ViewModels.Places.CategoryOption(category.Id, category.Name, category.Slug) },
             nowUtc: nowUtc);
 
-        Assert.True(hotCard.IsHot);
+        Assert.False(hotCard.IsHot);
         Assert.Equal("Nam Nha Trang", hotCard.RegionLabel);
         Assert.False(expiredCard.IsHot);
         Assert.Equal("Tây Nha Trang", expiredCard.RegionLabel);
@@ -695,8 +693,7 @@ public class PlacesControllerTests
         var touristRawHtml = await touristResponse.Content.ReadAsStringAsync();
 
         Assert.Equal(HttpStatusCode.OK, touristResponse.StatusCode);
-        Assert.Contains($"/dia-diem/{seeded.PendingId}/ung-ho", touristRawHtml);
-        Assert.Contains("Ủng hộ bài viết", WebUtility.HtmlDecode(touristRawHtml));
+        Assert.DoesNotContain($"/dia-diem/{seeded.PendingId}/ung-ho", touristRawHtml);
         Assert.DoesNotContain("aria-disabled=\"True\"", touristRawHtml);
         Assert.DoesNotContain("aria-disabled=\"False\"", touristRawHtml);
     }

@@ -1,6 +1,6 @@
-@model DonateFormViewModel
+@model NhaTrangTravel.Web.ViewModels.Articles.ArticleDonateFormViewModel
 @{
-    ViewData["Title"] = $"Ủng hộ bài viết — {Model.PlaceName}";
+    ViewData["Title"] = $"Ủng hộ bài viết — {Model.ArticleTitle}";
 
     var modelErrors = ViewData.ModelState
         .SelectMany(kvp => kvp.Value?.Errors.Select(e => (Key: kvp.Key, Message: e.ErrorMessage)) ?? Enumerable.Empty<(string Key, string Message)>())
@@ -14,10 +14,10 @@
             <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
         </li>
         <li class="breadcrumb-item">
-            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+            <a asp-area="" asp-controller="Articles" asp-action="Index">Bài viết cộng đồng</a>
         </li>
         <li class="breadcrumb-item">
-            <a asp-area="" asp-controller="Places" asp-action="Details" asp-route-id="@Model.PlaceId">@Model.PlaceName</a>
+            <a asp-area="" asp-controller="Articles" asp-action="Details" asp-route-slug="@Model.ArticleSlug">@Model.ArticleTitle</a>
         </li>
         <li class="breadcrumb-item active" aria-current="page">Ủng hộ bài viết</li>
     </ol>
@@ -28,10 +28,10 @@
         <div class="col-lg-8">
             <div class="review-form-card">
                 <header class="mb-4">
-                    <span class="story-chapter-tag">Ủng hộ cộng đồng du khách</span>
+                    <span class="story-chapter-tag">Ủng hộ bài viết cộng đồng</span>
                     <h1 id="donate-page-heading" class="h2 fw-bold mb-2">Ủng hộ đẩy bài viết lên trang đầu (HOT)</h1>
                     <p class="text-muted-token mb-0">
-                        Bài đánh giá: <strong class="text-foreground-token">@Model.PlaceName</strong>
+                        Bài viết: <strong class="text-foreground-token">@Model.ArticleTitle</strong>
                     </p>
                 </header>
 
@@ -85,12 +85,13 @@
                 }
 
                 <form asp-area=""
-                      asp-controller="Places"
+                      asp-controller="Articles"
                       asp-action="Donate"
-                      asp-route-id="@Model.PlaceId"
+                      asp-route-slug="@Model.ArticleSlug"
                       method="post"
                       data-loading-form
                       novalidate>
+                    @Html.AntiForgeryToken()
 
                     <fieldset class="donate-tier-fieldset mb-4" aria-describedby="donate-amount-error">
                         <legend class="form-label mb-2">
@@ -119,7 +120,7 @@
                                                 <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                                     <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
                                                 </svg>
-                                                <span>@tier.Days ngày</span>
+                                                <span>+@tier.Days ngày HOT</span>
                                             </span>
                                         </span>
                                         <span class="donate-tier-desc">@tier.Description</span>
@@ -127,116 +128,79 @@
                                 </div>
                             }
                         </div>
-                        <span asp-validation-for="AmountVnd" id="donate-amount-error" role="alert"></span>
+
+                        <span id="donate-amount-error" asp-validation-for="AmountVnd" class="field-error-text mt-2"></span>
                     </fieldset>
 
                     <div class="mb-4">
-                        <label asp-for="DonorName" class="form-label">Tên người ủng hộ (tùy chọn)</label>
+                        <label asp-for="DonorName" class="form-label"></label>
                         <input asp-for="DonorName"
                                class="form-control"
                                maxlength="100"
                                autocomplete="name"
-                               placeholder="Ví dụ: Nguyễn Minh Anh (để trống nếu ủng hộ ẩn danh)"
-                               aria-describedby="donor-name-hint donor-name-error" />
-                        <div id="donor-name-hint" class="form-text-muted">
-                            Tối đa 100 ký tự — hiển thị cho quản trị viên khi đối chiếu yêu cầu chuyển khoản.
-                        </div>
-                        <span asp-validation-for="DonorName" id="donor-name-error" role="alert"></span>
+                               placeholder="Ví dụ: Nguyễn Minh Anh (để trống nếu ủng hộ ẩn danh)" />
+                        <span asp-validation-for="DonorName" class="field-error-text"></span>
+                        <div class="form-text-muted">Tối đa 100 ký tự. Có thể để trống nếu muốn ẩn danh.</div>
                     </div>
 
-                    <div class="d-flex flex-wrap align-items-center gap-3">
+                    <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 pt-2">
+                        <a asp-area=""
+                           asp-controller="Articles"
+                           asp-action="Details"
+                           asp-route-slug="@Model.ArticleSlug"
+                           class="btn btn-outline-ocean">
+                            <span>Quay lại bài viết</span>
+                        </a>
+
                         <button type="submit" class="btn btn-accent">
                             <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
                             </svg>
                             <span>Tạo yêu cầu ủng hộ</span>
                         </button>
-
-                        <a asp-area=""
-                           asp-controller="Places"
-                           asp-action="Details"
-                           asp-route-id="@Model.PlaceId"
-                           class="btn btn-outline-ocean">
-                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <line x1="19" y1="12" x2="5" y2="12" />
-                                <polyline points="12 19 5 12 12 5" />
-                            </svg>
-                            <span>Quay lại bài viết</span>
-                        </a>
                     </div>
                 </form>
             </div>
         </div>
 
         <aside class="col-lg-4" aria-label="Thông tin bài viết được ủng hộ">
-            <div class="place-info-card mb-4">
-                <h2 class="h5 fw-bold mb-3">Bài viết được ủng hộ</h2>
-                <div class="d-flex flex-wrap gap-2 mb-2">
-                    @if (Model.IsHot)
-                    {
-                        <span class="badge-hot">
-                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
-                            </svg>
-                            <span>HOT</span>
-                        </span>
-                    }
-                    <span class="place-badge place-badge-region">@Model.RegionLabel</span>
-                    @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
-                    {
-                        <span class="place-badge place-badge-category">@Model.CategoryName</span>
-                    }
-                </div>
-
-                <p class="fw-bold mb-1 text-foreground-token">@Model.PlaceName</p>
-                @if (!string.IsNullOrWhiteSpace(Model.AuthorName))
-                {
-                    <p class="small text-muted-token mb-3">Tác giả: <strong class="text-foreground-token">@Model.AuthorName</strong></p>
-                }
-
+            <div class="place-info-card">
+                <h2 class="h5 fw-bold mb-3">Thông tin bài viết</h2>
                 <dl class="place-info-list mb-0">
                     <div class="place-info-row">
-                        <dt>Tổng ủng hộ đã xác nhận</dt>
-                        <dd>@Model.DonationTotal.ToString("N0") đ</dd>
+                        <dt>Tiêu đề</dt>
+                        <dd class="fw-semibold">@Model.ArticleTitle</dd>
                     </div>
                     <div class="place-info-row">
-                        <dt>Trạng thái đẩy bài (HOT)</dt>
-                        <dd>
-                            @if (Model.IsHot && !string.IsNullOrWhiteSpace(Model.BoostUntilVietnamText))
-                            {
-                                <span>Đang được đẩy lên trang đầu đến @Model.BoostUntilVietnamText</span>
-                            }
-                            else
-                            {
-                                <span class="text-muted-token fw-normal">Chưa kích hoạt HOT</span>
-                            }
-                        </dd>
+                        <dt>Tác giả</dt>
+                        <dd>@Model.AuthorName</dd>
                     </div>
+                    <div class="place-info-row">
+                        <dt>Khu vực</dt>
+                        <dd>@Model.RegionLabel</dd>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
+                    {
+                        <div class="place-info-row">
+                            <dt>Danh mục</dt>
+                            <dd>@Model.CategoryName</dd>
+                        </div>
+                    }
+                    <div class="place-info-row">
+                        <dt>Đã nhận ủng hộ</dt>
+                        <dd class="fw-bold">@Model.DonationTotal.ToString("N0") đ</dd>
+                    </div>
+                    @if (Model.IsHot && !string.IsNullOrWhiteSpace(Model.BoostUntilVietnamText))
+                    {
+                        <div class="place-info-row">
+                            <dt>Trạng thái HOT</dt>
+                            <dd>
+                                <span class="badge-hot">HOT</span>
+                                <span class="d-block small text-muted-token mt-1">Đẩy đến @Model.BoostUntilVietnamText</span>
+                            </dd>
+                        </div>
+                    }
                 </dl>
-            </div>
-
-            <div class="place-info-card">
-                <h2 class="h6 fw-bold mb-3">Quy trình hoạt động</h2>
-                <ul class="review-guide-list mb-0">
-                    <li>
-                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>Chọn 1 trong 4 mức cố định và nhận mã tham chiếu chuyển khoản.</span>
-                    </li>
-                    <li>
-                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>Yêu cầu được giữ trong hàng đợi tối đa 24 giờ để quản trị viên đối chiếu.</span>
-                    </li>
-                    <li>
-                        <svg class="ui-icon ui-icon-sm review-guide-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <polyline points="20 6 9 17 4 12" />
-                        </svg>
-                        <span>Khi Admin xác nhận, bài viết lập tức lên đầu trang và gắn huy hiệu HOT.</span>
-                    </li>
-                </ul>
             </div>
         </aside>
     </div>

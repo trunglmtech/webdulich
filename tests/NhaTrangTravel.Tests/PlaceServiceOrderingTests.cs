@@ -1,3 +1,6 @@
+using Microsoft.EntityFrameworkCore;
+using NhaTrangTravel.Web.Infrastructure;
+using NhaTrangTravel.Web.Models;
 using NhaTrangTravel.Web.Services;
 
 namespace NhaTrangTravel.Tests;
@@ -67,77 +70,106 @@ public class PlaceServiceOrderingTests
 
         var result = await service.GetPagedAsync(new PlaceQuery { PageSize = 20 }, CancellationToken.None);
 
+        // Địa điểm không còn sắp xếp theo BoostUntil (cột legacy); chỉ ưu tiên IsFeatured -> CreatedAt desc -> Id desc.
         Assert.Equal(
             new[]
             {
-                "boosted-featured",   // active boost + featured
-                "boosted-active",     // active boost + not featured
-                "featured-null-boost",// not boosted + featured
-                "normal-newest",      // not boosted + not featured, newest (-1h)
-                "expired-boost",      // expired boost (-1s) treated as non-boosted (-1d)
-                "expired-now",        // BoostUntil == nowUtc treated as expired (-2d)
-                "normal-oldest"       // oldest (-20d)
+                "featured-null-boost",// featured, newer (-3d)
+                "boosted-featured",   // featured, older (-5d)
+                "normal-newest",      // not featured, newest (-1h)
+                "expired-boost",      // not featured (-1d)
+                "expired-now",        // not featured (-2d)
+                "normal-oldest",      // not featured (-20d)
+                "boosted-active"      // not featured (-30d, legacy boost ignored)
             },
             result.Items.Select(p => p.Slug).ToArray());
     }
 
     [Fact]
-    public async Task DonationConfirm_PromotesTouristPostToTopOfPagedAndHome_AndDropsBackAfterBoostExpires()
+    public async Task DonationConfirm_PromotesArticleToTopOfPublished_AndDropsBackAfterBoostExpires()
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new Microsoft.Extensions.Caching.Memory.MemoryCache(
             new Microsoft.Extensions.Caching.Memory.MemoryCacheOptions());
-        var (admin, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+        var (_, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
         var startUtc = new DateTime(2026, 8, 1, 10, 0, 0, DateTimeKind.Utc);
 
-        var featuredAdminPlace = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id, "Vịnh Nha Trang Nổi Bật", "vinh-nha-trang-noi-bat",
-            ownerType: NhaTrangTravel.Web.Models.OwnerTypes.Admin,
-            isFeatured: true,
-            createdAt: startUtc.AddDays(-1));
+        var featuredArticle = new Article
+        {
+            Title = "Cẩm nang Nha Trang Nổi Bật",
+            Slug = "cam-nang-nha-trang-noi-bat",
+            Summary = "Bài viết nổi bật.",
+            Content = "Nội dung chi tiết cẩm nang du lịch Nha Trang nổi bật cho du khách.",
+            Region = RegionLabels.NhaTrangKey,
+            CategoryId = beach.Id,
+            AuthorName = "Admin",
+            Status = ArticleStatuses.Approved,
+            IsFeatured = true,
+            CreatedAt = startUtc.AddDays(-1)
+        };
 
-        var touristReview = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id, "Review Hòn Mun Du Khách", "review-hon-mun-du-khach",
-            ownerType: NhaTrangTravel.Web.Models.OwnerTypes.Tourist,
-            approvalStatus: NhaTrangTravel.Web.Models.ApprovalStatuses.Approved,
-            isPublished: true,
-            isFeatured: false,
-            createdAt: startUtc.AddDays(-10));
+        var communityArticle = new Article
+        {
+            Title = "Review Hòn Mun Du Khách",
+            Slug = "review-hon-mun-du-khach",
+            Summary = "Trải nghiệm Hòn Mun.",
+            Content = "Nội dung chi tiết trải nghiệm lặn ngắm san hô Hòn Mun của du khách.",
+            Region = RegionLabels.NamNhaTrangKey,
+            CategoryId = beach.Id,
+            AuthorName = "Khách du lịch",
+            Status = ArticleStatuses.Approved,
+            IsFeatured = false,
+            CreatedAt = startUtc.AddDays(-10)
+        };
 
-        db.Places.AddRange(featuredAdminPlace, touristReview);
+        db.Articles.AddRange(featuredArticle, communityArticle);
         await db.SaveChangesAsync();
 
         var activeTime = new FixedTimeProvider(new DateTimeOffset(startUtc));
-        var placeServiceActive = new PlaceService(db, activeTime);
+        var articleService = new ArticleService(
+            db,
+            new NoOpSlugService(),
+            new NoOpFileUploadService(),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<ArticleService>.Instance);
 
-        // Trước khi xác nhận ủng hộ: bài nổi bật của Admin đứng trước; bài review du khách chưa có trên khối nổi bật trang chủ.
-        var beforePaged = await placeServiceActive.GetPagedAsync(new PlaceQuery { PageSize = 10 });
-        Assert.Equal(new[] { "vinh-nha-trang-noi-bat", "review-hon-mun-du-khach" }, beforePaged.Items.Select(p => p.Slug).ToArray());
-        var beforeHome = await placeServiceActive.GetFeaturedForHomeAsync(6);
-        Assert.Equal(new[] { "vinh-nha-trang-noi-bat" }, beforeHome.Select(p => p.Slug).ToArray());
+        // Trước khi xác nhận ủng hộ: bài nổi bật đứng trước bài thường.
+        var before = await articleService.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 10 });
+        Assert.Equal(new[] { "cam-nang-nha-trang-noi-bat", "review-hon-mun-du-khach" }, before.Items.Select(a => a.Slug).ToArray());
 
-        // Admin xác nhận gói 30.000đ (+7 ngày).
+        // Admin xác nhận gói 30.000đ (+7 ngày) với thời điểm hiện tại.
         var donationService = new DonationService(
             db,
             cache,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<DonationService>.Instance,
-            activeTime);
-        var pending = await donationService.CreatePendingRequestAsync(touristReview.Id, 30_000, "Khách", CancellationToken.None);
+            TimeProvider.System);
+        var pending = await donationService.CreatePendingRequestAsync(communityArticle.Id, 30_000, "Khách", CancellationToken.None);
         Assert.True(await donationService.ConfirmAsync(pending.Id, "admin", CancellationToken.None));
 
-        // Khi còn hạn boost: bài review nhảy lên vị trí đầu tiên trên cả danh sách và trang chủ.
-        var boostedPaged = await placeServiceActive.GetPagedAsync(new PlaceQuery { PageSize = 10 });
-        Assert.Equal(new[] { "review-hon-mun-du-khach", "vinh-nha-trang-noi-bat" }, boostedPaged.Items.Select(p => p.Slug).ToArray());
-        var boostedHome = await placeServiceActive.GetFeaturedForHomeAsync(6);
-        Assert.Equal(new[] { "review-hon-mun-du-khach", "vinh-nha-trang-noi-bat" }, boostedHome.Select(p => p.Slug).ToArray());
+        // Khi còn hạn boost: bài viết cộng đồng nhảy lên vị trí đầu tiên.
+        var boosted = await articleService.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 10 });
+        Assert.Equal(new[] { "review-hon-mun-du-khach", "cam-nang-nha-trang-noi-bat" }, boosted.Items.Select(a => a.Slug).ToArray());
 
-        // Sau khi hết hạn 7 ngày (+1 phút): bài review tự quay về vị trí thường và rời khỏi khối nổi bật trang chủ.
-        var expiredTime = new FixedTimeProvider(new DateTimeOffset(startUtc.AddDays(7).AddMinutes(1)));
-        var placeServiceExpired = new PlaceService(db, expiredTime);
+        // Giả lập boost đã hết hạn: bài viết tự quay về vị trí sau bài nổi bật.
+        var tracked = await db.Articles.SingleAsync(a => a.Id == communityArticle.Id);
+        tracked.BoostUntil = DateTime.UtcNow.AddMinutes(-1);
+        await db.SaveChangesAsync();
 
-        var expiredPaged = await placeServiceExpired.GetPagedAsync(new PlaceQuery { PageSize = 10 });
-        Assert.Equal(new[] { "vinh-nha-trang-noi-bat", "review-hon-mun-du-khach" }, expiredPaged.Items.Select(p => p.Slug).ToArray());
-        var expiredHome = await placeServiceExpired.GetFeaturedForHomeAsync(6);
-        Assert.Equal(new[] { "vinh-nha-trang-noi-bat" }, expiredHome.Select(p => p.Slug).ToArray());
+        var expired = await articleService.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 10 });
+        Assert.Equal(new[] { "cam-nang-nha-trang-noi-bat", "review-hon-mun-du-khach" }, expired.Items.Select(a => a.Slug).ToArray());
+    }
+
+    private sealed class NoOpSlugService : ISlugService
+    {
+        public string Slugify(string input) => input;
+        public Task<string> GenerateUniquePlaceSlugAsync(string title, CancellationToken ct = default) => Task.FromResult(title);
+        public Task<string> GenerateUniqueArticleSlugAsync(string title, CancellationToken ct = default) => Task.FromResult(title);
+    }
+
+    private sealed class NoOpFileUploadService : IFileUploadService
+    {
+        public Task<FileUploadResult> SavePlaceImageAsync(Microsoft.AspNetCore.Http.IFormFile file, CancellationToken ct = default) =>
+            throw new NotSupportedException();
+
+        public bool TryDeleteUploadedFile(string? relativeUrl) => true;
     }
 }

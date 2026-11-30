@@ -16,6 +16,13 @@ public sealed class ArticleDetailViewModel
     public string AuthorName { get; init; } = string.Empty;
     public bool IsFeatured { get; init; }
     public bool IsHot { get; init; }
+    public DateTime? BoostUntil { get; init; }
+    public string? BoostUntilVietnamText =>
+        IsHot && BoostUntil.HasValue
+            ? ArticleDonateGuideViewModel.FormatVietnamTime(BoostUntil.Value)
+            : null;
+    public decimal DonationTotal { get; init; }
+    public bool CanDonate { get; init; }
     public int ViewCount { get; init; }
     public DateTime CreatedAt { get; init; }
 
@@ -34,6 +41,9 @@ public sealed class ArticleDetailViewModel
             AuthorName = article.AuthorName,
             IsFeatured = article.IsFeatured,
             IsHot = article.BoostUntil.HasValue && article.BoostUntil.Value > utcNow,
+            BoostUntil = article.BoostUntil,
+            DonationTotal = article.DonationTotal,
+            CanDonate = string.Equals(article.Status, ArticleStatuses.Approved, StringComparison.OrdinalIgnoreCase),
             ViewCount = article.ViewCount,
             CreatedAt = article.CreatedAt
         };

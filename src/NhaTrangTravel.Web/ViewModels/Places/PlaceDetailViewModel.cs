@@ -43,9 +43,7 @@ public sealed class PlaceDetailViewModel
 
     public DateTime? BoostUntil { get; init; }
 
-    public string? BoostUntilVietnamText => IsHot && BoostUntil.HasValue
-        ? DonateGuideViewModel.FormatVietnamDate(BoostUntil.Value)
-        : null;
+    public string? BoostUntilVietnamText => null;
 
     public DateTime CreatedAt { get; init; }
 

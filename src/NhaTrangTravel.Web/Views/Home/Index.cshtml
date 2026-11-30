@@ -101,128 +101,22 @@
     </div>
 </section>
 
-<!-- 2. Địa điểm nổi bật (HOT + Featured từ GetFeaturedForHomeAsync(6)) -->
-<section id="featured-places" class="py-5" aria-labelledby="featured-places-heading">
-    <div class="container">
-        <div class="section-header-row mb-4">
-            <div>
-                <span class="story-chapter-tag">Tuyển chọn hàng đầu</span>
-                <h2 id="featured-places-heading" class="h2 fw-bold mb-1">Địa điểm nổi bật</h2>
-                <p class="mb-0 text-muted-token">
-                    Ưu tiên hiển thị các điểm đến đang được cộng đồng quan tâm (HOT) và địa điểm tiêu biểu tại Nha Trang.
-                </p>
-            </div>
-
-            <a asp-area=""
-               asp-controller="Places"
-               asp-action="Index"
-               class="btn btn-outline-ocean">
-                <span>Xem tất cả (@Model.TotalPublishedPlaces)</span>
-                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                    <line x1="5" y1="12" x2="19" y2="12" />
-                    <polyline points="12 5 19 12 12 19" />
-                </svg>
-            </a>
-        </div>
-
-        @if (Model.FeaturedPlaces.Count > 0)
-        {
-            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
-                @foreach (var place in Model.FeaturedPlaces)
-                {
-                    <div class="col">
-                        @await Html.PartialAsync("~/Views/Places/_PlaceCard.cshtml", place)
-                    </div>
-                }
-            </div>
-        }
-        else
-        {
-            <div class="empty-state-card">
-                <span class="empty-state-icon" aria-hidden="true">
-                    <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                        <circle cx="12" cy="12" r="10" />
-                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
-                    </svg>
-                </span>
-                <h3 class="h5 fw-bold mb-2">Chưa có địa điểm nổi bật nào</h3>
-                <p class="text-muted-token mb-4">
-                    Hệ thống sẽ sớm cập nhật thêm nhiều điểm đến hấp dẫn tại Nha Trang.
-                </p>
-                <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-primary">
-                    <span>Xem danh sách địa điểm</span>
-                </a>
-            </div>
-        }
-    </div>
-</section>
-
-<!-- 3. Khám phá theo 4 khu vực -->
-<section id="explore-regions" class="py-5 home-band-surface" aria-labelledby="regions-heading">
-    <div class="container">
-        <div class="section-header-row mb-4">
-            <div>
-                <span class="story-chapter-tag">Bản đồ 4 phân khu</span>
-                <h2 id="regions-heading" class="h2 fw-bold mb-1">Khám phá theo khu vực</h2>
-                <p class="mb-0 text-muted-token">
-                    Chọn một trong bốn khu vực du lịch đặc trưng để lọc nhanh các điểm đến gần nhau cho lịch trình của bạn.
-                </p>
-            </div>
-        </div>
-
-        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
-            @foreach (var region in Model.Regions)
-            {
-                <div class="col">
-                    <a class="region-card"
-                       asp-area=""
-                       asp-controller="Places"
-                       asp-action="Index"
-                       asp-route-region="@region.Key">
-                        <div class="d-flex align-items-center justify-content-between mb-3">
-                            <span class="region-card-icon" aria-hidden="true">
-                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
-                                    <circle cx="12" cy="10" r="3" />
-                                </svg>
-                            </span>
-                            <span class="region-count-badge">@region.PlaceCount địa điểm</span>
-                        </div>
-
-                        <h3 class="h5 fw-bold mb-1 region-card-title">@region.Label</h3>
-                        <p class="small fw-semibold text-link-token mb-2">@region.Tagline</p>
-                        <p class="small text-muted-token mb-3 flex-grow-1">@region.Description</p>
-
-                        <span class="region-card-cta">
-                            <span>Khám phá ngay</span>
-                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                                <line x1="5" y1="12" x2="19" y2="12" />
-                                <polyline points="12 5 19 12 12 19" />
-                            </svg>
-                        </span>
-                    </a>
-                </div>
-            }
-        </div>
-    </div>
-</section>
-
-<!-- 4. Bài viết cộng đồng -->
-<section class="py-5" aria-labelledby="community-articles-heading">
+<!-- 2. Bài viết nổi bật (ưu tiên HOT -> Nổi bật -> Mới nhất) -->
+<section id="featured-articles" class="py-5" aria-labelledby="community-articles-heading">
     <div class="container">
         <div class="d-flex flex-column flex-md-row justify-content-between align-items-md-end gap-3 mb-4">
             <div>
                 <span class="story-chapter-tag">Bài viết cộng đồng</span>
-                <h2 id="community-articles-heading" class="h3 fw-bold mb-1">
-                    Trải nghiệm Nha Trang từ du khách
+                <h2 id="community-articles-heading" class="h2 fw-bold mb-1">
+                    Bài viết nổi bật
                 </h2>
                 <p class="text-muted-token mb-0">
-                    Những bài viết mới nhất và nổi bật đã được kiểm duyệt từ cộng đồng yêu thích Nha Trang.
+                    Ưu tiên hiển thị các bài viết đang được cộng đồng ủng hộ (HOT), bài nổi bật và chia sẻ mới nhất về Nha Trang.
                 </p>
             </div>
             <div class="d-flex flex-wrap gap-2">
-                <a asp-area="" asp-controller="Articles" asp-action="Index" class="btn btn-outline-primary">
-                    Xem tất cả bài viết
+                <a asp-area="" asp-controller="Articles" asp-action="Index" class="btn btn-outline-ocean">
+                    <span>Xem tất cả bài viết</span>
                 </a>
                 <a asp-area="" asp-controller="Articles" asp-action="Create" class="btn btn-accent">
                     <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -250,10 +144,16 @@
                                      loading="lazy" />
                             }
                             <div class="card-body d-flex flex-column">
-                                <div class="d-flex flex-wrap gap-2 mb-2">
+                                <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
                                     @if (article.IsHot)
                                     {
-                                        <span class="badge bg-danger">HOT</span>
+                                        <span class="badge-hot">
+                                            <span>HOT</span>
+                                            @if (!string.IsNullOrWhiteSpace(article.BoostUntilVietnamDateText))
+                                            {
+                                                <span class="ms-1 fw-normal">đến @article.BoostUntilVietnamDateText</span>
+                                            }
+                                        </span>
                                     }
                                     @if (article.IsFeatured)
                                     {
@@ -306,6 +206,112 @@
                 </div>
             </div>
         }
+    </div>
+</section>
+
+<!-- 3. Địa điểm nổi bật (Featured từ GetFeaturedForHomeAsync(6)) -->
+<section id="featured-places" class="py-5 home-band-surface" aria-labelledby="featured-places-heading">
+    <div class="container">
+        <div class="section-header-row mb-4">
+            <div>
+                <span class="story-chapter-tag">Tuyển chọn hàng đầu</span>
+                <h2 id="featured-places-heading" class="h2 fw-bold mb-1">Địa điểm nổi bật</h2>
+                <p class="mb-0 text-muted-token">
+                    Những điểm đến tiêu biểu và được yêu thích nhất tại Nha Trang.
+                </p>
+            </div>
+
+            <a asp-area=""
+               asp-controller="Places"
+               asp-action="Index"
+               class="btn btn-outline-ocean">
+                <span>Xem tất cả (@Model.TotalPublishedPlaces)</span>
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <line x1="5" y1="12" x2="19" y2="12" />
+                    <polyline points="12 5 19 12 12 19" />
+                </svg>
+            </a>
+        </div>
+
+        @if (Model.FeaturedPlaces.Count > 0)
+        {
+            <div class="row row-cols-1 row-cols-md-2 row-cols-lg-3 g-4">
+                @foreach (var place in Model.FeaturedPlaces)
+                {
+                    <div class="col">
+                        @await Html.PartialAsync("~/Views/Places/_PlaceCard.cshtml", place)
+                    </div>
+                }
+            </div>
+        }
+        else
+        {
+            <div class="empty-state-card">
+                <span class="empty-state-icon" aria-hidden="true">
+                    <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <circle cx="12" cy="12" r="10" />
+                        <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" />
+                    </svg>
+                </span>
+                <h3 class="h5 fw-bold mb-2">Chưa có địa điểm nổi bật nào</h3>
+                <p class="text-muted-token mb-4">
+                    Hệ thống sẽ sớm cập nhật thêm nhiều điểm đến hấp dẫn tại Nha Trang.
+                </p>
+                <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-primary">
+                    <span>Xem danh sách địa điểm</span>
+                </a>
+            </div>
+        }
+    </div>
+</section>
+
+<!-- 4. Khám phá theo 4 khu vực -->
+<section id="explore-regions" class="py-5" aria-labelledby="regions-heading">
+    <div class="container">
+        <div class="section-header-row mb-4">
+            <div>
+                <span class="story-chapter-tag">Bản đồ 4 phân khu</span>
+                <h2 id="regions-heading" class="h2 fw-bold mb-1">Khám phá theo khu vực</h2>
+                <p class="mb-0 text-muted-token">
+                    Chọn một trong bốn khu vực du lịch đặc trưng để lọc nhanh các điểm đến gần nhau cho lịch trình của bạn.
+                </p>
+            </div>
+        </div>
+
+        <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-4">
+            @foreach (var region in Model.Regions)
+            {
+                <div class="col">
+                    <a class="region-card"
+                       asp-area=""
+                       asp-controller="Places"
+                       asp-action="Index"
+                       asp-route-region="@region.Key">
+                        <div class="d-flex align-items-center justify-content-between mb-3">
+                            <span class="region-card-icon" aria-hidden="true">
+                                <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                            </span>
+                            <span class="region-count-badge">@region.PlaceCount địa điểm</span>
+                        </div>
+
+                        <h3 class="h5 fw-bold mb-1 region-card-title">@region.Label</h3>
+                        <p class="small fw-semibold text-link-token mb-2">@region.Tagline</p>
+                        <p class="small text-muted-token mb-3 flex-grow-1">@region.Description</p>
+
+                        <span class="region-card-cta">
+                            <span>Khám phá ngay</span>
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <line x1="5" y1="12" x2="19" y2="12" />
+                                <polyline points="12 5 19 12 12 19" />
+                            </svg>
+                        </span>
+                    </a>
+                </div>
+            }
+        </div>
     </div>
 </section>
 

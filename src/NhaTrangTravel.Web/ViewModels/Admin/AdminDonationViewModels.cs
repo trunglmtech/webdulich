@@ -12,11 +12,11 @@ public sealed class AdminDonationItemViewModel
 
     public string ReferenceCode { get; init; } = string.Empty;
 
-    public int PlaceId { get; init; }
+    public int ArticleId { get; init; }
 
-    public string PlaceName { get; init; } = string.Empty;
+    public string ArticleTitle { get; init; } = string.Empty;
 
-    public string PlaceSlug { get; init; } = string.Empty;
+    public string ArticleSlug { get; init; } = string.Empty;
 
     public int AmountVnd { get; init; }
 
@@ -50,9 +50,9 @@ public sealed class AdminDonationItemViewModel
         {
             Id = request.Id,
             ReferenceCode = request.ReferenceCode,
-            PlaceId = request.PlaceId,
-            PlaceName = request.PlaceName,
-            PlaceSlug = request.PlaceSlug,
+            ArticleId = request.ArticleId,
+            ArticleTitle = request.ArticleTitle,
+            ArticleSlug = request.ArticleSlug,
             AmountVnd = request.AmountVnd,
             AmountLabel = amountLabel,
             Days = request.Days,

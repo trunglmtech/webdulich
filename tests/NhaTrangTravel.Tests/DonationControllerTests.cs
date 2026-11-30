@@ -16,10 +16,10 @@ namespace NhaTrangTravel.Tests;
 
 /// <summary>
 /// Kiểm thử tích hợp End-to-End (WebApplicationFactory + EF Core InMemory + IMemoryCache thật)
-/// cho phân hệ ủng hộ đẩy bài HOT:
-/// - Route công khai: <c>GET/POST /dia-diem/{id}/ung-ho</c>, <c>GET /dia-diem/{id}/ung-ho/huong-dan?ref=...</c>, rate limit 3/10 phút/IP.
+/// cho phân hệ ủng hộ đẩy bài viết HOT:
+/// - Route công khai: <c>GET/POST /bai-viet/{slug}/ung-ho</c>, <c>GET /bai-viet/{slug}/ung-ho/huong-dan?ref=...</c>, rate limit 3/10 phút/IP.
 /// - Phân quyền & CSRF Admin: <c>/Admin/Donation</c>, <c>POST /Admin/Donation/Confirm/{id}</c>, <c>POST /Admin/Donation/Dismiss/{id}</c>.
-/// - Hiển thị badge HOT & hạn boost trên Details, Places và Home.
+/// - Hiển thị badge HOT & hạn boost trên chi tiết bài viết và Trang chủ (ưu tiên bài HOT lên đầu).
 /// </summary>
 public class DonationControllerTests
 {
@@ -58,7 +58,7 @@ public class DonationControllerTests
             });
         }
 
-        public async Task<(int AdminPlaceId, int ApprovedTouristId, int PendingTouristId)> SeedDataAsync()
+        public async Task<(Article ApprovedArticle, Article PendingArticle, Article RejectedArticle)> SeedDataAsync()
         {
             using var scope = Services.CreateScope();
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -95,50 +95,50 @@ public class DonationControllerTests
             db.Categories.Add(category);
             await db.SaveChangesAsync();
 
-            var adminPlace = Place.CreateAdminPlace(
-                name: "Vịnh Nha Trang Chính Thức",
-                slug: "vinh-nha-trang-chinh-thuc",
-                summary: "Địa điểm chính thức của quản trị viên.",
-                description: "Mô tả chi tiết địa điểm chính thức Vịnh Nha Trang.",
-                address: "Trần Phú, Nha Trang",
-                region: RegionType.NhaTrang,
-                categoryId: category.Id,
-                createdByUserId: admin.Id,
-                isPublished: true,
-                isFeatured: true);
+            var approvedArticle = new Article
+            {
+                Title = "Trải nghiệm ngắm hoàng hôn Hòn Chồng",
+                Slug = "trai-nghiem-ngam-hoang-hon-hon-chong",
+                Summary = "Hoàng hôn tuyệt đẹp và gió biển mát lạnh tại Hòn Chồng.",
+                Content = "Cảnh hoàng hôn trên bãi đá Hòn Chồng rất yên bình, thích hợp đi cùng gia đình và bạn bè.",
+                Region = RegionLabels.BacNhaTrangKey,
+                CategoryId = category.Id,
+                AuthorName = "Lê Quốc Bảo",
+                AuthorEmail = "bao.le@example.com",
+                Status = ArticleStatuses.Approved,
+                CreatedAt = DateTime.UtcNow.AddHours(-2)
+            };
 
-            var approvedTourist = Place.CreateTouristReview(
-                name: "Trải nghiệm ngắm hoàng hôn Hòn Chồng",
-                slug: "trai-nghiem-ngam-hoang-hon-hon-chong",
-                summary: "Hoàng hôn tuyệt đẹp và gió biển mát lạnh tại Hòn Chồng.",
-                description: "Cảnh hoàng hôn trên bãi đá Hòn Chồng rất yên bình, thích hợp đi cùng gia đình và bạn bè.",
-                address: "Bắc Nha Trang, Khánh Hòa",
-                authorName: "Lê Quốc Bảo",
-                authorEmail: "bao.le@example.com",
-                rating: 5,
-                region: RegionType.BacNhaTrang,
-                categoryId: category.Id,
-                createdByUserId: admin.Id);
-            approvedTourist.ApprovalStatus = ApprovalStatuses.Approved;
-            approvedTourist.IsPublished = true;
+            var pendingArticle = new Article
+            {
+                Title = "Bài viết chờ duyệt chưa công khai",
+                Slug = "bai-viet-cho-duyet-chua-cong-khai",
+                Summary = "Đang chờ quản trị viên duyệt.",
+                Content = "Nội dung bài viết đang chờ kiểm duyệt nên chưa thể nhận ủng hộ.",
+                Region = RegionLabels.NhaTrangKey,
+                CategoryId = category.Id,
+                AuthorName = "Khách B",
+                Status = ArticleStatuses.Pending,
+                CreatedAt = DateTime.UtcNow.AddHours(-1)
+            };
 
-            var pendingTourist = Place.CreateTouristReview(
-                name: "Bài review chờ duyệt chưa công khai",
-                slug: "bai-review-cho-duyet-chua-cong-khai",
-                summary: "Đang chờ quản trị viên duyệt.",
-                description: "Nội dung bài review đang chờ kiểm duyệt nên chưa thể nhận ủng hộ.",
-                address: "Nha Trang, Khánh Hòa",
-                authorName: "Khách B",
-                authorEmail: null,
-                rating: 4,
-                region: RegionType.NhaTrang,
-                categoryId: category.Id,
-                createdByUserId: admin.Id);
+            var rejectedArticle = new Article
+            {
+                Title = "Bài viết đã bị từ chối",
+                Slug = "bai-viet-da-bi-tu-choi",
+                Summary = "Bài viết bị từ chối.",
+                Content = "Nội dung bài viết bị từ chối nên không thể nhận ủng hộ.",
+                Region = RegionLabels.NhaTrangKey,
+                CategoryId = category.Id,
+                AuthorName = "Khách C",
+                Status = ArticleStatuses.Rejected,
+                CreatedAt = DateTime.UtcNow.AddHours(-1)
+            };
 
-            db.Places.AddRange(adminPlace, approvedTourist, pendingTourist);
+            db.Articles.AddRange(approvedArticle, pendingArticle, rejectedArticle);
             await db.SaveChangesAsync();
 
-            return (adminPlace.Id, approvedTourist.Id, pendingTourist.Id);
+            return (approvedArticle, pendingArticle, rejectedArticle);
         }
     }
 
@@ -206,19 +206,19 @@ public class DonationControllerTests
     public async Task StandardUser_PostConfirmOrDismiss_DeniedWith403AndDoesNotMutateData()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
 
         Guid requestId;
         using (var scope = factory.Services.CreateScope())
         {
             var svc = scope.ServiceProvider.GetRequiredService<IDonationService>();
-            var pending = await svc.CreatePendingRequestAsync(approvedTouristId, 50_000, "Khách", CancellationToken.None);
+            var pending = await svc.CreatePendingRequestAsync(approvedArticle.Id, 50_000, "Khách", CancellationToken.None);
             requestId = pending.Id;
         }
 
         using var client = CreateNoRedirectClient(factory);
         await LoginAsync(client, DbSeeder.UserUsername, DbSeeder.UserPassword);
-        var token = await FetchAntiforgeryTokenAsync(client, $"/dia-diem/{approvedTouristId}/ung-ho");
+        var token = await FetchAntiforgeryTokenAsync(client, $"/bai-viet/{approvedArticle.Slug}/ung-ho");
 
         using var confirmContent = new FormUrlEncodedContent(new Dictionary<string, string>
         {
@@ -233,9 +233,9 @@ public class DonationControllerTests
 
         using var verifyScope = factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var place = await db.Places.AsNoTracking().SingleAsync(p => p.Id == approvedTouristId);
-        Assert.Equal(0m, place.DonationTotal);
-        Assert.Null(place.BoostUntil);
+        var article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approvedArticle.Id);
+        Assert.Equal(0m, article.DonationTotal);
+        Assert.Null(article.BoostUntil);
 
         var donationService = verifyScope.ServiceProvider.GetRequiredService<IDonationService>();
         Assert.Single(await donationService.GetPendingAsync());
@@ -262,13 +262,13 @@ public class DonationControllerTests
     public async Task Admin_PostConfirmAndDismiss_MissingAntiforgery_Returns400AndDoesNotMutate()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
 
         Guid requestId;
         using (var scope = factory.Services.CreateScope())
         {
             var svc = scope.ServiceProvider.GetRequiredService<IDonationService>();
-            var pending = await svc.CreatePendingRequestAsync(approvedTouristId, 30_000, "Khách CSRF", CancellationToken.None);
+            var pending = await svc.CreatePendingRequestAsync(approvedArticle.Id, 30_000, "Khách CSRF", CancellationToken.None);
             requestId = pending.Id;
         }
 
@@ -285,9 +285,9 @@ public class DonationControllerTests
 
         using var verifyScope = factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var place = await db.Places.AsNoTracking().SingleAsync(p => p.Id == approvedTouristId);
-        Assert.Equal(0m, place.DonationTotal);
-        Assert.Null(place.BoostUntil);
+        var article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approvedArticle.Id);
+        Assert.Equal(0m, article.DonationTotal);
+        Assert.Null(article.BoostUntil);
 
         var donationService = verifyScope.ServiceProvider.GetRequiredService<IDonationService>();
         Assert.Single(await donationService.GetPendingAsync());
@@ -297,13 +297,13 @@ public class DonationControllerTests
     public async Task Admin_GetConfirmAndDismiss_RejectedWith405AndDoesNotMutate()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
 
         Guid requestId;
         using (var scope = factory.Services.CreateScope())
         {
             var svc = scope.ServiceProvider.GetRequiredService<IDonationService>();
-            var pending = await svc.CreatePendingRequestAsync(approvedTouristId, 30_000, "Khách GET", CancellationToken.None);
+            var pending = await svc.CreatePendingRequestAsync(approvedArticle.Id, 30_000, "Khách GET", CancellationToken.None);
             requestId = pending.Id;
         }
 
@@ -322,27 +322,27 @@ public class DonationControllerTests
     }
 
     [Fact]
-    public async Task PublicDonate_NonTouristOrPendingOrMissingPlace_Returns404()
+    public async Task PublicDonate_PendingOrRejectedOrMissingArticle_Returns404()
     {
         using var factory = new DonationTestFactory();
-        var (adminPlaceId, _, pendingTouristId) = await factory.SeedDataAsync();
+        var (_, pendingArticle, rejectedArticle) = await factory.SeedDataAsync();
         using var client = CreateNoRedirectClient(factory);
 
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/dia-diem/{adminPlaceId}/ung-ho")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/dia-diem/{pendingTouristId}/ung-ho")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/dia-diem/999999/ung-ho")).StatusCode);
-        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/dia-diem/{adminPlaceId}/ung-ho/huong-dan?ref=NT-12345678")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/bai-viet/{pendingArticle.Slug}/ung-ho")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/bai-viet/{rejectedArticle.Slug}/ung-ho")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bai-viet/khong-ton-tai/ung-ho")).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/bai-viet/{pendingArticle.Slug}/ung-ho/huong-dan?ref=NT-12345678")).StatusCode);
     }
 
     [Fact]
     public async Task PublicDonate_EndToEndFlow_CreateRequest_AdminConfirm_ShowsHotBadgeAndBoostExpiry()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
 
         // 1. Du khách truy cập trang chọn mức ủng hộ và gửi yêu cầu 50.000đ (15 ngày).
         using var guestClient = CreateNoRedirectClient(factory);
-        var donatePath = $"/dia-diem/{approvedTouristId}/ung-ho";
+        var donatePath = $"/bai-viet/{approvedArticle.Slug}/ung-ho";
         var guestGet = await guestClient.GetAsync(donatePath);
         var guestGetHtml = WebUtility.HtmlDecode(await guestGet.Content.ReadAsStringAsync());
 
@@ -367,7 +367,7 @@ public class DonationControllerTests
         var postResponse = await guestClient.PostAsync(donatePath, postContent);
         Assert.Equal(HttpStatusCode.Redirect, postResponse.StatusCode);
         var guideLocation = postResponse.Headers.Location?.OriginalString ?? string.Empty;
-        Assert.StartsWith($"/dia-diem/{approvedTouristId}/ung-ho/huong-dan?ref=", guideLocation, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith($"/bai-viet/{approvedArticle.Slug}/ung-ho/huong-dan?ref=", guideLocation, StringComparison.OrdinalIgnoreCase);
 
         // 2. Trang hướng dẫn chuyển khoản hiển thị số tiền, mã tham chiếu, ngân hàng demo và HTML-encode XSS.
         var guideResponse = await guestClient.GetAsync(guideLocation);
@@ -413,19 +413,20 @@ public class DonationControllerTests
         Assert.Equal(HttpStatusCode.Redirect, confirmResponse.StatusCode);
         Assert.Equal("/Admin/Donation", confirmResponse.Headers.Location?.OriginalString);
 
-        // 4. Kiểm tra DB và trang Details, Places, Home hiển thị badge HOT + hạn đẩy bài.
+        // 4. Kiểm tra DB và trang Details, Home hiển thị badge HOT + hạn đẩy bài + tổng tiền ủng hộ.
         using (var scope = factory.Services.CreateScope())
         {
             var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            var updated = await db.Places.AsNoTracking().SingleAsync(p => p.Id == approvedTouristId);
+            var updated = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approvedArticle.Id);
             Assert.Equal(50_000m, updated.DonationTotal);
             Assert.NotNull(updated.BoostUntil);
             Assert.True(updated.BoostUntil > DateTime.UtcNow.AddDays(14));
         }
 
-        var detailsHtml = WebUtility.HtmlDecode(await (await guestClient.GetAsync($"/dia-diem/{approvedTouristId}")).Content.ReadAsStringAsync());
+        var detailsHtml = WebUtility.HtmlDecode(await (await guestClient.GetAsync($"/bai-viet/{approvedArticle.Slug}")).Content.ReadAsStringAsync());
         Assert.Contains("HOT", detailsHtml);
-        Assert.Contains("Đang được đẩy lên trang đầu đến", detailsHtml);
+        Assert.Contains("đẩy đến", detailsHtml);
+        Assert.Contains("Đã nhận ủng hộ:", detailsHtml);
         Assert.Contains("Ủng hộ bài viết", detailsHtml);
 
         var homeHtml = WebUtility.HtmlDecode(await (await guestClient.GetAsync("/")).Content.ReadAsStringAsync());
@@ -437,13 +438,13 @@ public class DonationControllerTests
     public async Task Admin_PostDismiss_RemovesPendingWithoutChangingDonationTotal()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
 
         Guid requestId;
         using (var scope = factory.Services.CreateScope())
         {
             var svc = scope.ServiceProvider.GetRequiredService<IDonationService>();
-            var pending = await svc.CreatePendingRequestAsync(approvedTouristId, 100_000, "Khách hủy", CancellationToken.None);
+            var pending = await svc.CreatePendingRequestAsync(approvedArticle.Id, 100_000, "Khách hủy", CancellationToken.None);
             requestId = pending.Id;
         }
 
@@ -461,9 +462,9 @@ public class DonationControllerTests
 
         using var verifyScope = factory.Services.CreateScope();
         var db = verifyScope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var place = await db.Places.AsNoTracking().SingleAsync(p => p.Id == approvedTouristId);
-        Assert.Equal(0m, place.DonationTotal);
-        Assert.Null(place.BoostUntil);
+        var article = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approvedArticle.Id);
+        Assert.Equal(0m, article.DonationTotal);
+        Assert.Null(article.BoostUntil);
 
         var donationService = verifyScope.ServiceProvider.GetRequiredService<IDonationService>();
         Assert.Empty(await donationService.GetPendingAsync());
@@ -473,9 +474,9 @@ public class DonationControllerTests
     public async Task PublicDonate_PostMissingAntiforgery_Returns400_AndInvalidAmountShowsValidationError()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
         using var client = CreateNoRedirectClient(factory);
-        var donatePath = $"/dia-diem/{approvedTouristId}/ung-ho";
+        var donatePath = $"/bai-viet/{approvedArticle.Slug}/ung-ho";
 
         // Thiếu CSRF token -> 400
         using var missingCsrf = new FormUrlEncodedContent(new Dictionary<string, string>
@@ -507,9 +508,9 @@ public class DonationControllerTests
     public async Task PublicDonate_PostExceedingThreeRequestsInTenMinutes_Returns429TooManyRequests()
     {
         using var factory = new DonationTestFactory();
-        var (_, approvedTouristId, _) = await factory.SeedDataAsync();
+        var (approvedArticle, _, _) = await factory.SeedDataAsync();
         using var client = CreateNoRedirectClient(factory);
-        var donatePath = $"/dia-diem/{approvedTouristId}/ung-ho";
+        var donatePath = $"/bai-viet/{approvedArticle.Slug}/ung-ho";
 
         var token = await FetchAntiforgeryTokenAsync(client, donatePath);
 
@@ -537,5 +538,83 @@ public class DonationControllerTests
         Assert.True(throttled.Headers.Contains("Retry-After"));
         var body = await throttled.Content.ReadAsStringAsync();
         Assert.Contains("3 yêu cầu trong 10 phút", body);
+    }
+
+    [Fact]
+    public async Task Home_OrdersBoostedArticleBeforeFeatured_AndExpiredBoostDoesNotRankFirst()
+    {
+        using var factory = new DonationTestFactory();
+        await factory.SeedDataAsync();
+
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var category = await db.Categories.FirstAsync();
+            var nowUtc = DateTime.UtcNow;
+
+            db.Articles.AddRange(
+                new Article
+                {
+                    Title = "Bài viết nổi bật không boost",
+                    Slug = "bai-viet-noi-bat-khong-boost",
+                    Summary = "Bài nổi bật",
+                    Content = "Nội dung bài viết nổi bật nhưng không có boost.",
+                    Region = RegionLabels.NhaTrangKey,
+                    CategoryId = category.Id,
+                    AuthorName = "Tác giả Featured",
+                    Status = ArticleStatuses.Approved,
+                    IsFeatured = true,
+                    BoostUntil = null,
+                    CreatedAt = nowUtc.AddMinutes(-5)
+                },
+                new Article
+                {
+                    Title = "Bài viết đang HOT nhờ ủng hộ",
+                    Slug = "bai-viet-dang-hot-nho-ung-ho",
+                    Summary = "Bài đang HOT",
+                    Content = "Nội dung bài viết đang được đẩy HOT nhờ cộng đồng ủng hộ.",
+                    Region = RegionLabels.NamNhaTrangKey,
+                    CategoryId = category.Id,
+                    AuthorName = "Tác giả HOT",
+                    Status = ArticleStatuses.Approved,
+                    IsFeatured = false,
+                    BoostUntil = nowUtc.AddDays(7),
+                    DonationTotal = 30_000m,
+                    CreatedAt = nowUtc.AddDays(-10)
+                },
+                new Article
+                {
+                    Title = "Bài viết đã hết hạn boost",
+                    Slug = "bai-viet-da-het-han-boost",
+                    Summary = "Bài hết hạn boost",
+                    Content = "Nội dung bài viết từng boost nhưng đã hết hạn từ hôm qua.",
+                    Region = RegionLabels.TayNhaTrangKey,
+                    CategoryId = category.Id,
+                    AuthorName = "Tác giả Hết Hạn",
+                    Status = ArticleStatuses.Approved,
+                    IsFeatured = false,
+                    BoostUntil = nowUtc.AddDays(-1),
+                    DonationTotal = 30_000m,
+                    CreatedAt = nowUtc.AddDays(-20)
+                });
+            await db.SaveChangesAsync();
+        }
+
+        using var client = CreateNoRedirectClient(factory);
+        var resp = await client.GetAsync("/");
+        var html = WebUtility.HtmlDecode(await resp.Content.ReadAsStringAsync());
+
+        Assert.Equal(HttpStatusCode.OK, resp.StatusCode);
+
+        var hotIdx = html.IndexOf("Bài viết đang HOT nhờ ủng hộ", StringComparison.Ordinal);
+        var featuredIdx = html.IndexOf("Bài viết nổi bật không boost", StringComparison.Ordinal);
+        var expiredIdx = html.IndexOf("Bài viết đã hết hạn boost", StringComparison.Ordinal);
+        var articlesHeadingIdx = html.IndexOf("Bài viết nổi bật", StringComparison.Ordinal);
+        var placesHeadingIdx = html.IndexOf("Địa điểm nổi bật", StringComparison.Ordinal);
+
+        Assert.True(hotIdx >= 0 && featuredIdx >= 0 && expiredIdx >= 0);
+        Assert.True(hotIdx < featuredIdx, "Bài đang boost phải đứng trước bài nổi bật.");
+        Assert.True(featuredIdx < expiredIdx, "Bài hết hạn boost không được đứng trước bài nổi bật.");
+        Assert.True(articlesHeadingIdx < placesHeadingIdx, "Khối Bài viết nổi bật phải hiển thị trước Địa điểm nổi bật.");
     }
 }

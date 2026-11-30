@@ -1,6 +1,6 @@
-@model DonateGuideViewModel
+@model NhaTrangTravel.Web.ViewModels.Articles.ArticleDonateGuideViewModel
 @{
-    ViewData["Title"] = $"Hướng dẫn chuyển khoản ủng hộ — {Model.PlaceName}";
+    ViewData["Title"] = $"Hướng dẫn chuyển khoản ủng hộ — {Model.ArticleTitle}";
 }
 
 <nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
@@ -9,10 +9,10 @@
             <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
         </li>
         <li class="breadcrumb-item">
-            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+            <a asp-area="" asp-controller="Articles" asp-action="Index">Bài viết cộng đồng</a>
         </li>
         <li class="breadcrumb-item">
-            <a asp-area="" asp-controller="Places" asp-action="Details" asp-route-id="@Model.PlaceId">@Model.PlaceName</a>
+            <a asp-area="" asp-controller="Articles" asp-action="Details" asp-route-slug="@Model.ArticleSlug">@Model.ArticleTitle</a>
         </li>
         <li class="breadcrumb-item active" aria-current="page">Hướng dẫn chuyển khoản</li>
     </ol>
@@ -29,7 +29,7 @@
         <span class="story-chapter-tag">Đã tạo yêu cầu ủng hộ</span>
         <h1 id="donate-guide-heading" class="h2 fw-bold mb-2">Hướng dẫn chuyển khoản mô phỏng</h1>
         <p class="text-muted-token mb-0">
-            Dành cho bài viết: <strong class="text-foreground-token">@Model.PlaceName</strong>
+            Dành cho bài viết: <strong class="text-foreground-token">@Model.ArticleTitle</strong>
         </p>
     </div>
 
@@ -42,7 +42,7 @@
         <div>
             <strong class="d-block mb-1">Thông tin ngân hàng mẫu (DEMO) — không thực hiện giao dịch tiền thật</strong>
             <span class="small">
-                Đây là hệ thống đồ án mô phỏng quy trình ủng hộ bài review. Yêu cầu của bạn đã được chuyển vào hàng đợi chờ quản trị viên xác nhận (hiệu lực 24 giờ).
+                Đây là hệ thống đồ án mô phỏng quy trình ủng hộ bài viết cộng đồng. Yêu cầu của bạn đã được chuyển vào hàng đợi chờ quản trị viên xác nhận (hiệu lực 24 giờ).
             </span>
         </div>
     </div>
@@ -118,47 +118,19 @@
         </div>
     </div>
 
-    <div class="d-flex flex-wrap justify-content-center gap-3">
+    <div class="d-flex flex-wrap justify-content-center gap-3 pt-2">
         <a asp-area=""
-           asp-controller="Places"
+           asp-controller="Articles"
            asp-action="Details"
-           asp-route-id="@Model.PlaceId"
-           class="btn btn-accent">
-            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="19" y1="12" x2="5" y2="12" />
-                <polyline points="12 19 5 12 12 5" />
-            </svg>
+           asp-route-slug="@Model.ArticleSlug"
+           class="btn btn-primary">
             <span>Quay lại bài viết</span>
         </a>
-
         <a asp-area=""
-           asp-controller="Places"
+           asp-controller="Articles"
            asp-action="Index"
            class="btn btn-outline-ocean">
-            <span>Khám phá danh sách địa điểm</span>
+            <span>Xem danh sách bài viết</span>
         </a>
     </div>
 </section>
-
-@section Scripts {
-    <script>
-        (function () {
-            var btn = document.querySelector('[data-copy-target="donation-ref-code"]');
-            if (!btn || !navigator.clipboard) return;
-            var status = document.getElementById('donation-copy-status');
-            btn.addEventListener('click', function () {
-                var codeEl = document.getElementById('donation-ref-code');
-                if (!codeEl) return;
-                navigator.clipboard.writeText(codeEl.textContent.trim()).then(function () {
-                    if (status) {
-                        status.textContent = 'Đã sao chép mã tham chiếu vào bộ nhớ tạm.';
-                    }
-                }).catch(function () {
-                    if (status) {
-                        status.textContent = 'Không thể tự động sao chép, vui lòng chọn và sao chép thủ công.';
-                    }
-                });
-            });
-        })();
-    </script>
-}
