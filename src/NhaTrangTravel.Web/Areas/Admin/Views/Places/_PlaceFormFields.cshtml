@@ -5,6 +5,7 @@
     var categories = ViewData["Categories"] as IReadOnlyList<CategoryOption> ?? Array.Empty<CategoryOption>();
     var regions = ViewData["Regions"] as IReadOnlyList<RegionOption> ?? Array.Empty<RegionOption>();
     var isEdit = ViewData["PlaceId"] is int;
+    var isUnapprovedTouristPost = ViewData["IsUnapprovedTouristPost"] is true;
 }
 
 <div asp-validation-summary="ModelOnly" class="alert alert-danger mb-3" role="alert"></div>
@@ -79,8 +80,19 @@
         <div class="border rounded p-3 mb-3">
             <h2 class="h6 fw-bold mb-3">Hiển thị &amp; Nổi bật</h2>
             <div class="form-check form-switch mb-2">
-                <input asp-for="IsPublished" class="form-check-input" />
-                <label asp-for="IsPublished" class="form-check-label"></label>
+                @if (isUnapprovedTouristPost)
+                {
+                    <input asp-for="IsPublished" class="form-check-input" disabled />
+                    <label asp-for="IsPublished" class="form-check-label text-muted-token"></label>
+                    <div class="small text-muted-token mt-1">
+                        Bài của khách chưa được duyệt — hãy duyệt ở trang Duyệt bài để hiển thị.
+                    </div>
+                }
+                else
+                {
+                    <input asp-for="IsPublished" class="form-check-input" />
+                    <label asp-for="IsPublished" class="form-check-label"></label>
+                }
             </div>
             <div class="form-check form-switch">
                 <input asp-for="IsFeatured" class="form-check-input" />

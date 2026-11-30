@@ -89,6 +89,9 @@ public class PlacesController : AdminBaseController
         await PopulateFormOptionsAsync(ct);
         ViewData["PlaceId"] = place.Id;
         ViewData["CurrentSlug"] = place.Slug;
+        ViewData["IsUnapprovedTouristPost"] =
+            string.Equals(place.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase);
 
         var model = new AdminPlaceFormModel
         {
@@ -120,6 +123,9 @@ public class PlacesController : AdminBaseController
 
         ViewData["PlaceId"] = id;
         ViewData["CurrentSlug"] = existing.Slug;
+        ViewData["IsUnapprovedTouristPost"] =
+            string.Equals(existing.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase)
+            && !string.Equals(existing.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase);
         model.CurrentImageUrl = existing.ImageUrl;
 
         if (!ModelState.IsValid)

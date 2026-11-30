@@ -258,7 +258,17 @@ public sealed class AdminPlaceService : IAdminPlaceService
         place.OpeningHours = validated.OpeningHours;
         place.TicketPrice = validated.TicketPrice;
         place.IsFeatured = model.IsFeatured;
-        place.IsPublished = model.IsPublished;
+        if (string.Equals(place.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase))
+        {
+            // Chỉ bài đã duyệt mới được hiển thị; admin chỉnh sửa nội dung
+            // không được tự bật hiển thị bài chưa duyệt (INV-3 + CHECK CK_Places_PublishedRequiresApproved).
+            place.IsPublished = model.IsPublished
+                && string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase);
+        }
+        else
+        {
+            place.IsPublished = model.IsPublished;
+        }
         place.UpdatedAt = DateTime.UtcNow;
 
         if (!string.IsNullOrWhiteSpace(newImageUrl))
