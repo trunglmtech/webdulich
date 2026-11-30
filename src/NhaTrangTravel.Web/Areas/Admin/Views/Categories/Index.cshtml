@@ -1,0 +1,210 @@
+@using NhaTrangTravel.Web.Services
+@model IReadOnlyList<CategoryListItem>
+@{
+    ViewData["Title"] = "Quản lý danh mục";
+    var successMessage = TempData["CategorySuccess"] as string;
+    var warningMessage = TempData["CategoryWarning"] as string;
+}
+
+<section class="mb-4" aria-labelledby="categories-heading">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Phân loại du lịch</span>
+                <h1 id="categories-heading" class="h3 fw-bold mb-1">Quản lý danh mục địa điểm</h1>
+                <p class="mb-0 text-muted-token">
+                    Tổ chức các nhóm danh mục (Biển đảo, Di tích, Ẩm thực...) phục vụ tìm kiếm và lọc địa điểm Nha Trang.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="moderation-count-pill is-clear" role="status" aria-atomic="true">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="14" width="7" height="7" rx="1" />
+                        <rect x="3" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                    <span>@Model.Count danh mục</span>
+                </span>
+                <a asp-area="Admin"
+                   asp-controller="Categories"
+                   asp-action="Create"
+                   class="btn btn-primary">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    <span>Thêm danh mục</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert-ocean-success mb-4 d-flex align-items-start gap-2" role="status" aria-live="polite">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <div>@successMessage</div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(warningMessage))
+{
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>@warningMessage</div>
+    </div>
+}
+
+@if (Model.Count == 0)
+{
+    <section class="empty-state-card" aria-labelledby="empty-categories-heading">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="3" width="7" height="7" rx="1" />
+                <rect x="14" y="14" width="7" height="7" rx="1" />
+                <rect x="3" y="14" width="7" height="7" rx="1" />
+            </svg>
+        </div>
+        <h2 id="empty-categories-heading" class="h4 fw-bold mb-2">Chưa có danh mục nào</h2>
+        <p class="text-muted-token mb-4">
+            Hãy tạo danh mục đầu tiên để phân loại các địa điểm du lịch Nha Trang.
+        </p>
+        <a asp-area="Admin" asp-controller="Categories" asp-action="Create" class="btn btn-primary">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="12" y1="5" x2="12" y2="19" />
+                <line x1="5" y1="12" x2="19" y2="12" />
+            </svg>
+            <span>Thêm danh mục mới</span>
+        </a>
+    </section>
+}
+else
+{
+    <!-- Desktop & Tablet Table (>= 768px) -->
+    <section class="moderation-table-panel d-none d-md-block" aria-label="Danh sách danh mục địa điểm">
+        <div class="table-responsive">
+            <table class="table moderation-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Thứ tự</th>
+                        <th scope="col">Tên danh mục</th>
+                        <th scope="col">Slug</th>
+                        <th scope="col">Địa điểm</th>
+                        <th scope="col">Ngày tạo (UTC+7)</th>
+                        <th scope="col" class="text-end">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model)
+                    {
+                        var createdLocal = item.CreatedAt.AddHours(7);
+                        <tr>
+                            <td class="fw-semibold">@item.DisplayOrder</td>
+                            <td>
+                                <div class="fw-bold text-foreground-token">@item.Name</div>
+                                @if (!string.IsNullOrWhiteSpace(item.Description))
+                                {
+                                    <div class="small text-muted-token text-truncate" style="max-width: 24rem;" title="@item.Description">
+                                        @item.Description
+                                    </div>
+                                }
+                            </td>
+                            <td>
+                                <code class="small">@item.Slug</code>
+                            </td>
+                            <td>
+                                <span class="place-badge @(item.PlaceCount > 0 ? "place-badge-category" : "place-badge-region")">
+                                    @item.PlaceCount địa điểm
+                                </span>
+                            </td>
+                            <td class="small text-muted-token text-nowrap">
+                                @createdLocal.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    <a asp-area="Admin"
+                                       asp-controller="Categories"
+                                       asp-action="Edit"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-outline-ocean btn-sm">
+                                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7" />
+                                            <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z" />
+                                        </svg>
+                                        <span>Sửa</span>
+                                    </a>
+                                    <a asp-area="Admin"
+                                       asp-controller="Categories"
+                                       asp-action="Delete"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-outline-danger btn-sm">
+                                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                            <polyline points="3 6 5 6 21 6" />
+                                            <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+                                            <path d="M10 11v6" />
+                                            <path d="M14 11v6" />
+                                        </svg>
+                                        <span>Xóa</span>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Mobile Card List (< 768px) -->
+    <section class="d-md-none d-flex flex-column gap-3" aria-label="Danh sách danh mục địa điểm (di động)">
+        @foreach (var item in Model)
+        {
+            var createdLocal = item.CreatedAt.AddHours(7);
+            <article class="aurora-panel">
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <div class="min-w-0">
+                        <h2 class="h6 fw-bold mb-1">@item.Name</h2>
+                        <code class="small">@item.Slug</code>
+                    </div>
+                    <span class="place-badge @(item.PlaceCount > 0 ? "place-badge-category" : "place-badge-region") flex-shrink-0">
+                        @item.PlaceCount địa điểm
+                    </span>
+                </div>
+                @if (!string.IsNullOrWhiteSpace(item.Description))
+                {
+                    <p class="small text-muted-token mb-2">@item.Description</p>
+                }
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small text-muted-token mb-3">
+                    <span>Thứ tự: <strong>@item.DisplayOrder</strong></span>
+                    <span>Tạo: @createdLocal.ToString("dd/MM/yyyy")</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-area="Admin"
+                       asp-controller="Categories"
+                       asp-action="Edit"
+                       asp-route-id="@item.Id"
+                       class="btn btn-outline-ocean btn-sm flex-grow-1">
+                        Sửa
+                    </a>
+                    <a asp-area="Admin"
+                       asp-controller="Categories"
+                       asp-action="Delete"
+                       asp-route-id="@item.Id"
+                       class="btn btn-outline-danger btn-sm flex-grow-1">
+                        Xóa
+                    </a>
+                </div>
+            </article>
+        }
+    </section>
+}

@@ -26,6 +26,7 @@ builder.Services.AddScoped<IPasswordHashService, BcryptPasswordHashService>();
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IPlaceService, PlaceService>();
+builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ISlugService, VietnameseSlugService>();
 builder.Services.AddScoped<IFileUploadService, LocalFileUploadService>();
 builder.Services.AddScoped<ITouristPostService, TouristPostService>();

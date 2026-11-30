@@ -1,0 +1,78 @@
+@using NhaTrangTravel.Web.Services
+@model CategoryListItem
+@{
+    ViewData["Title"] = "Xác nhận xóa danh mục";
+    var hasPlaces = Model.PlaceCount > 0;
+}
+
+<section class="mb-4" aria-labelledby="delete-category-heading">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Quản lý danh mục</span>
+                <h1 id="delete-category-heading" class="h3 fw-bold mb-1">Xác nhận xóa danh mục</h1>
+                <p class="mb-0 text-muted-token">
+                    Kiểm tra kỹ thông tin trước khi xóa. Thao tác này không thể hoàn tác.
+                </p>
+            </div>
+            <a asp-area="Admin" asp-controller="Categories" asp-action="Index" class="btn btn-outline-ocean">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="15 18 9 12 15 6" />
+                </svg>
+                <span>Quay lại danh sách</span>
+            </a>
+        </div>
+    </div>
+</section>
+
+<section class="aurora-panel" aria-label="Thông tin danh mục cần xóa">
+    <dl class="row mb-4">
+        <dt class="col-sm-3 text-muted-token">Tên danh mục</dt>
+        <dd class="col-sm-9 fw-bold">@Model.Name</dd>
+
+        <dt class="col-sm-3 text-muted-token">Slug</dt>
+        <dd class="col-sm-9"><code>@Model.Slug</code></dd>
+
+        <dt class="col-sm-3 text-muted-token">Số địa điểm đang dùng</dt>
+        <dd class="col-sm-9">
+            <span class="place-badge @(hasPlaces ? "place-badge-category" : "place-badge-region")">
+                @Model.PlaceCount địa điểm
+            </span>
+        </dd>
+
+        @if (!string.IsNullOrWhiteSpace(Model.Description))
+        {
+            <dt class="col-sm-3 text-muted-token">Mô tả</dt>
+            <dd class="col-sm-9">@Model.Description</dd>
+        }
+    </dl>
+
+    @if (hasPlaces)
+    {
+        <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+            <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+                <line x1="12" y1="9" x2="12" y2="13" />
+                <line x1="12" y1="17" x2="12.01" y2="17" />
+            </svg>
+            <div>
+                Không thể xóa danh mục vì vẫn còn <strong>@Model.PlaceCount</strong> địa điểm đang sử dụng.
+                Hãy chuyển các địa điểm sang danh mục khác trước khi xóa.
+            </div>
+        </div>
+    }
+
+    <form asp-area="Admin" asp-controller="Categories" asp-action="Delete" asp-route-id="@Model.Id" method="post" class="d-flex flex-wrap gap-2">
+        @Html.AntiForgeryToken()
+        <button type="submit" class="btn btn-danger" disabled="@(hasPlaces ? "disabled" : null)">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="3 6 5 6 21 6" />
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6" />
+            </svg>
+            <span>Xác nhận xóa</span>
+        </button>
+        <a asp-area="Admin" asp-controller="Categories" asp-action="Index" class="btn btn-outline-ocean">
+            <span>Hủy</span>
+        </a>
+    </form>
+</section>
