@@ -40,6 +40,10 @@ public sealed class PlaceDetailViewModel
 
     public DateTime? BoostUntil { get; init; }
 
+    public string? BoostUntilVietnamText => IsHot && BoostUntil.HasValue
+        ? DonateGuideViewModel.FormatVietnamDate(BoostUntil.Value)
+        : null;
+
     public DateTime CreatedAt { get; init; }
 
     public IReadOnlyList<PlaceCardViewModel> Related { get; init; } = Array.Empty<PlaceCardViewModel>();

@@ -377,8 +377,8 @@ public class PlacesControllerTests
         Assert.Contains("Vịnh Nha Trang Trung Tâm", html);
         Assert.Contains("Đảo Hòn Mun Phía Nam", html); // địa điểm cùng loại Biển & Đảo
         Assert.Contains("Đánh giá từ du khách", html);
-        Assert.Contains("Ủng hộ bài viết", html);
-        Assert.Contains("disabled", html);
+        // Bài chính thức của Admin không hiển thị nút Ủng hộ bài viết (chỉ bài review của du khách mới hỗ trợ donate).
+        Assert.DoesNotContain("Sắp ra mắt · PR #14", html);
         Assert.DoesNotContain("Bài Review Chờ Duyệt Bí Mật", html);
 
         using var scope = factory.Services.CreateScope();
@@ -673,13 +673,32 @@ public class PlacesControllerTests
         var seeded = await factory.SeedPlacesAsync();
         using var client = factory.CreateClient();
 
-        var response = await client.GetAsync($"/dia-diem/{seeded.FeaturedId}");
-        var rawHtml = await response.Content.ReadAsStringAsync();
+        var adminResponse = await client.GetAsync($"/dia-diem/{seeded.FeaturedId}");
+        var adminRawHtml = await adminResponse.Content.ReadAsStringAsync();
 
-        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
-        Assert.Contains("aria-disabled=\"true\"", rawHtml);
-        Assert.DoesNotContain("aria-disabled=\"True\"", rawHtml);
-        Assert.DoesNotContain("aria-disabled=\"False\"", rawHtml);
+        Assert.Equal(HttpStatusCode.OK, adminResponse.StatusCode);
+        Assert.DoesNotContain($"/dia-diem/{seeded.FeaturedId}/ung-ho", adminRawHtml);
+        Assert.DoesNotContain("aria-disabled=\"True\"", adminRawHtml);
+        Assert.DoesNotContain("aria-disabled=\"False\"", adminRawHtml);
+
+        // Chuyển bài review khách sang trạng thái đã duyệt + xuất bản để kiểm tra nút Ủng hộ đang hoạt động.
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var touristPost = await db.Places.SingleAsync(p => p.Id == seeded.PendingId);
+            touristPost.ApprovalStatus = ApprovalStatuses.Approved;
+            touristPost.IsPublished = true;
+            await db.SaveChangesAsync();
+        }
+
+        var touristResponse = await client.GetAsync($"/dia-diem/{seeded.PendingId}");
+        var touristRawHtml = await touristResponse.Content.ReadAsStringAsync();
+
+        Assert.Equal(HttpStatusCode.OK, touristResponse.StatusCode);
+        Assert.Contains($"/dia-diem/{seeded.PendingId}/ung-ho", touristRawHtml);
+        Assert.Contains("Ủng hộ bài viết", WebUtility.HtmlDecode(touristRawHtml));
+        Assert.DoesNotContain("aria-disabled=\"True\"", touristRawHtml);
+        Assert.DoesNotContain("aria-disabled=\"False\"", touristRawHtml);
     }
 
     [Fact]

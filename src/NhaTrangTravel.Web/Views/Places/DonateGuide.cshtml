@@ -1,0 +1,164 @@
+@model DonateGuideViewModel
+@{
+    ViewData["Title"] = $"Hướng dẫn chuyển khoản ủng hộ — {Model.PlaceName}";
+}
+
+<nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
+    <ol class="breadcrumb mb-0">
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Home" asp-action="Index">Trang chủ</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Index">Địa điểm</a>
+        </li>
+        <li class="breadcrumb-item">
+            <a asp-area="" asp-controller="Places" asp-action="Details" asp-route-id="@Model.PlaceId">@Model.PlaceName</a>
+        </li>
+        <li class="breadcrumb-item active" aria-current="page">Hướng dẫn chuyển khoản</li>
+    </ol>
+</nav>
+
+<section class="donate-guide-card" aria-labelledby="donate-guide-heading">
+    <div class="donate-guide-header text-center mb-4">
+        <div class="review-success-icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+                <polyline points="22 4 12 14.01 9 11.01" />
+            </svg>
+        </div>
+        <span class="story-chapter-tag">Đã tạo yêu cầu ủng hộ</span>
+        <h1 id="donate-guide-heading" class="h2 fw-bold mb-2">Hướng dẫn chuyển khoản mô phỏng</h1>
+        <p class="text-muted-token mb-0">
+            Dành cho bài viết: <strong class="text-foreground-token">@Model.PlaceName</strong>
+        </p>
+    </div>
+
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-3" role="note" aria-label="Lưu ý thông tin ngân hàng giả lập">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>
+            <strong class="d-block mb-1">Thông tin ngân hàng mẫu (DEMO) — không thực hiện giao dịch tiền thật</strong>
+            <span class="small">
+                Đây là hệ thống đồ án mô phỏng quy trình ủng hộ bài review. Yêu cầu của bạn đã được chuyển vào hàng đợi chờ quản trị viên xác nhận (hiệu lực 24 giờ).
+            </span>
+        </div>
+    </div>
+
+    <div class="donate-ref-highlight mb-4">
+        <div class="small fw-semibold text-muted-token text-uppercase mb-1">Nội dung chuyển khoản (Mã tham chiếu)</div>
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+            <code id="donation-ref-code" class="donate-ref-code">@Model.ReferenceCode</code>
+            <button type="button"
+                    class="btn btn-outline-ocean btn-sm"
+                    data-copy-target="donation-ref-code"
+                    aria-label="Sao chép mã tham chiếu @Model.ReferenceCode">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                    <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+                <span>Sao chép mã</span>
+            </button>
+        </div>
+        <div id="donation-copy-status" class="small text-muted-token mt-2" role="status" aria-live="polite"></div>
+    </div>
+
+    <div class="row g-4 mb-4">
+        <div class="col-md-6">
+            <div class="donate-detail-box h-100">
+                <h2 class="h6 fw-bold mb-3">Thông tin gói ủng hộ</h2>
+                <dl class="place-info-list mb-0">
+                    <div class="place-info-row">
+                        <dt>Số tiền ủng hộ</dt>
+                        <dd class="donate-amount-emphasis">@Model.AmountLabel</dd>
+                    </div>
+                    <div class="place-info-row">
+                        <dt>Thời gian đẩy HOT</dt>
+                        <dd>@Model.Days ngày (cộng dồn nếu bài đang HOT)</dd>
+                    </div>
+                    @if (!string.IsNullOrWhiteSpace(Model.DonorName))
+                    {
+                        <div class="place-info-row">
+                            <dt>Người ủng hộ</dt>
+                            <dd>@Model.DonorName</dd>
+                        </div>
+                    }
+                    <div class="place-info-row">
+                        <dt>Thời điểm tạo (UTC+7)</dt>
+                        <dd>@Model.CreatedAtVietnamText</dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+
+        <div class="col-md-6">
+            <div class="donate-detail-box h-100">
+                <h2 class="h6 fw-bold mb-3">Tài khoản ngân hàng mẫu (Demo)</h2>
+                <dl class="place-info-list mb-0">
+                    <div class="place-info-row">
+                        <dt>Ngân hàng</dt>
+                        <dd>@Model.BankName</dd>
+                    </div>
+                    <div class="place-info-row">
+                        <dt>Số tài khoản</dt>
+                        <dd><code class="donate-account-code">@Model.AccountNumber</code></dd>
+                    </div>
+                    <div class="place-info-row">
+                        <dt>Chủ tài khoản</dt>
+                        <dd>@Model.AccountHolder</dd>
+                    </div>
+                    <div class="place-info-row">
+                        <dt>Nội dung chuyển khoản</dt>
+                        <dd><code class="donate-account-code">@Model.ReferenceCode</code></dd>
+                    </div>
+                </dl>
+            </div>
+        </div>
+    </div>
+
+    <div class="d-flex flex-wrap justify-content-center gap-3">
+        <a asp-area=""
+           asp-controller="Places"
+           asp-action="Details"
+           asp-route-id="@Model.PlaceId"
+           class="btn btn-accent">
+            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="19" y1="12" x2="5" y2="12" />
+                <polyline points="12 19 5 12 12 5" />
+            </svg>
+            <span>Quay lại bài viết</span>
+        </a>
+
+        <a asp-area=""
+           asp-controller="Places"
+           asp-action="Index"
+           class="btn btn-outline-ocean">
+            <span>Khám phá danh sách địa điểm</span>
+        </a>
+    </div>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            var btn = document.querySelector('[data-copy-target="donation-ref-code"]');
+            if (!btn || !navigator.clipboard) return;
+            var status = document.getElementById('donation-copy-status');
+            btn.addEventListener('click', function () {
+                var codeEl = document.getElementById('donation-ref-code');
+                if (!codeEl) return;
+                navigator.clipboard.writeText(codeEl.textContent.trim()).then(function () {
+                    if (status) {
+                        status.textContent = 'Đã sao chép mã tham chiếu vào bộ nhớ tạm.';
+                    }
+                }).catch(function () {
+                    if (status) {
+                        status.textContent = 'Không thể tự động sao chép, vui lòng chọn và sao chép thủ công.';
+                    }
+                });
+            });
+        })();
+    </script>
+}

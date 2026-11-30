@@ -29,6 +29,7 @@ builder.Services.AddScoped<IPlaceService, PlaceService>();
 builder.Services.AddScoped<ISlugService, VietnameseSlugService>();
 builder.Services.AddScoped<IFileUploadService, LocalFileUploadService>();
 builder.Services.AddScoped<ITouristPostService, TouristPostService>();
+builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<AuthCookieEvents>();
 
 builder.Services
@@ -54,6 +55,7 @@ builder.Services.AddAuthorization();
 // Fixed-window rate limiters:
 // - "login": 10 requests / minute / IP for auth endpoints (/Account/Login, /Account/Register).
 // - "submit-review": 3 requests / 10 minutes / IP for public tourist review submission (/dia-diem/gui-bai).
+// - "donate": 3 requests / 10 minutes / IP for public donation request submission (/dia-diem/{id}/ung-ho).
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
@@ -86,6 +88,20 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    options.AddPolicy(RateLimitPolicies.Donate, httpContext =>
+    {
+        var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: $"donate:{ipAddress}",
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 3,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
     options.OnRejected = async (context, cancellationToken) =>
     {
         var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
@@ -104,9 +120,20 @@ builder.Services.AddRateLimiter(options =>
         context.HttpContext.Response.StatusCode = StatusCodes.Status429TooManyRequests;
         context.HttpContext.Response.ContentType = "text/plain; charset=utf-8";
 
-        var message = context.HttpContext.Request.Path.StartsWithSegments("/dia-diem/gui-bai", StringComparison.OrdinalIgnoreCase)
-            ? "Bạn đã gửi quá nhiều bài đánh giá (tối đa 3 bài trong 10 phút). Vui lòng thử lại sau ít phút."
-            : "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.";
+        var pathValue = context.HttpContext.Request.Path.Value ?? string.Empty;
+        string message;
+        if (context.HttpContext.Request.Path.StartsWithSegments("/dia-diem/gui-bai", StringComparison.OrdinalIgnoreCase))
+        {
+            message = "Bạn đã gửi quá nhiều bài đánh giá (tối đa 3 bài trong 10 phút). Vui lòng thử lại sau ít phút.";
+        }
+        else if (pathValue.EndsWith("/ung-ho", StringComparison.OrdinalIgnoreCase))
+        {
+            message = "Bạn đã tạo quá nhiều yêu cầu ủng hộ (tối đa 3 yêu cầu trong 10 phút). Vui lòng thử lại sau ít phút.";
+        }
+        else
+        {
+            message = "Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau 1 phút.";
+        }
 
         await context.HttpContext.Response.WriteAsync(message, cancellationToken);
     };

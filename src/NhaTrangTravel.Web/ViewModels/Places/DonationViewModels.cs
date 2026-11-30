@@ -1,0 +1,116 @@
+using System.ComponentModel.DataAnnotations;
+using System.Globalization;
+using NhaTrangTravel.Web.Models;
+
+namespace NhaTrangTravel.Web.ViewModels.Places;
+
+/// <summary>
+/// ViewModel cho trang chọn mức ủng hộ bài review (<c>GET/POST /dia-diem/{id}/ung-ho</c>).
+/// Chống overposting: form chỉ bind <see cref="AmountVnd"/> và <see cref="DonorName"/>;
+/// số ngày đẩy bài luôn ánh xạ phía server từ <see cref="DonationTiers"/>.
+/// </summary>
+public sealed class DonateFormViewModel
+{
+    [Required(ErrorMessage = "Vui lòng chọn một mức tiền ủng hộ.")]
+    [Display(Name = "Mức tiền ủng hộ")]
+    public int? AmountVnd { get; set; }
+
+    [StringLength(100, ErrorMessage = "Tên người ủng hộ không được vượt quá 100 ký tự.")]
+    [Display(Name = "Tên người ủng hộ (không bắt buộc)")]
+    public string? DonorName { get; set; }
+
+    // Thông tin hiển thị ngữ cảnh bài viết (do Controller nạp từ PlaceService, không tin từ client)
+    public int PlaceId { get; set; }
+
+    public string PlaceName { get; set; } = string.Empty;
+
+    public string PlaceSlug { get; set; } = string.Empty;
+
+    public string RegionLabel { get; set; } = string.Empty;
+
+    public string CategoryName { get; set; } = string.Empty;
+
+    public string? AuthorName { get; set; }
+
+    public decimal DonationTotal { get; set; }
+
+    public bool IsHot { get; set; }
+
+    public string? BoostUntilVietnamText { get; set; }
+
+    public IReadOnlyList<DonationTier> Tiers { get; set; } = DonationTiers.All;
+}
+
+/// <summary>
+/// ViewModel cho trang hướng dẫn chuyển khoản mô phỏng (<c>GET /dia-diem/{id}/ung-ho/huong-dan?ref=...</c>).
+/// </summary>
+public sealed class DonateGuideViewModel
+{
+    public const string DemoBankName = "Ngân hàng Thương mại Cổ phần Biển Xanh (DEMO)";
+    public const string DemoAccountNumber = "0000 1234 5678 (Tài khoản giả lập)";
+    public const string DemoAccountHolder = "NHA TRANG TRAVEL DEMO";
+
+    public int PlaceId { get; init; }
+
+    public string PlaceName { get; init; } = string.Empty;
+
+    public string PlaceSlug { get; init; } = string.Empty;
+
+    public int AmountVnd { get; init; }
+
+    public string AmountLabel { get; init; } = string.Empty;
+
+    public int Days { get; init; }
+
+    public string? DonorName { get; init; }
+
+    public string ReferenceCode { get; init; } = string.Empty;
+
+    public DateTime CreatedAtUtc { get; init; }
+
+    public string CreatedAtVietnamText => FormatVietnamTime(CreatedAtUtc);
+
+    public string BankName => DemoBankName;
+
+    public string AccountNumber => DemoAccountNumber;
+
+    public string AccountHolder => DemoAccountHolder;
+
+    public static DonateGuideViewModel FromRequest(DonationRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+
+        var amountLabel = DonationTiers.TryGetTier(request.AmountVnd, out var tier)
+            ? tier.AmountLabel
+            : $"{request.AmountVnd:N0} đ";
+
+        return new DonateGuideViewModel
+        {
+            PlaceId = request.PlaceId,
+            PlaceName = request.PlaceName,
+            PlaceSlug = request.PlaceSlug,
+            AmountVnd = request.AmountVnd,
+            AmountLabel = amountLabel,
+            Days = request.Days,
+            DonorName = request.DonorName,
+            ReferenceCode = request.ReferenceCode,
+            CreatedAtUtc = request.CreatedAtUtc
+        };
+    }
+
+    internal static string FormatVietnamTime(DateTime utcTime)
+    {
+        var normalized = utcTime.Kind == DateTimeKind.Utc
+            ? utcTime
+            : DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
+        return normalized.AddHours(7).ToString("dd/MM/yyyy HH:mm", CultureInfo.InvariantCulture);
+    }
+
+    internal static string FormatVietnamDate(DateTime utcTime)
+    {
+        var normalized = utcTime.Kind == DateTimeKind.Utc
+            ? utcTime
+            : DateTime.SpecifyKind(utcTime, DateTimeKind.Utc);
+        return normalized.AddHours(7).ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+    }
+}
