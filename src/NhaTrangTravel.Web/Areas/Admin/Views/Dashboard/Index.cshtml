@@ -1,4 +1,5 @@
 @using NhaTrangTravel.Web.Services
+@model AdminDashboardViewModel
 @{
     ViewData["Title"] = "Bảng điều khiển quản trị";
     var fullNameClaim = User.FindFirst(AuthClaimsFactory.FullNameClaimType)?.Value;
@@ -16,18 +17,59 @@
                     Xin chào, @displayName
                 </h1>
                 <p class="mb-0 text-muted-token">
-                    Khung giao diện quản trị đã sẵn sàng. Dữ liệu thống kê thực tế từ SQL Server sẽ được kết nối ở PR #11.
+                    Theo dõi hàng đợi duyệt bài đánh giá từ du khách và các chỉ số quản trị du lịch Nha Trang.
                 </p>
             </div>
-            <span class="placeholder-pill">TODO PR #11 &middot; Số liệu thật</span>
+            <a asp-area="Admin"
+               asp-controller="Moderation"
+               asp-action="Index"
+               class="btn btn-primary">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M9 11l3 3L22 4" />
+                    <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                </svg>
+                <span>Mở trang duyệt bài (@Model.PendingModerationCount)</span>
+            </a>
         </div>
     </div>
 </section>
 
 <section class="mb-4" aria-labelledby="dashboard-stats-heading">
-    <h2 id="dashboard-stats-heading" class="visually-hidden">Thống kê tổng quan (placeholder)</h2>
+    <h2 id="dashboard-stats-heading" class="visually-hidden">Thống kê tổng quan</h2>
 
-    <div class="row row-cols-1 row-cols-md-3 g-4">
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-4 g-4">
+        <div class="col">
+            <article class="admin-stat-card admin-stat-card-highlight">
+                <div class="d-flex align-items-center justify-content-between">
+                    <span class="story-card-icon mb-0" aria-hidden="true">
+                        <svg class="ui-icon ui-icon-lg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M9 11l3 3L22 4" />
+                            <path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11" />
+                        </svg>
+                    </span>
+                    <span class="moderation-status-badge @(Model.PendingModerationCount > 0 ? "moderation-status-pending" : "moderation-status-approved")">
+                        @(Model.PendingModerationCount > 0 ? "Cần xử lý" : "Đã xử lý")
+                    </span>
+                </div>
+                <div>
+                    <div class="small fw-semibold text-muted-token">Bài chờ duyệt</div>
+                    <div class="admin-stat-value">@Model.PendingModerationCount</div>
+                </div>
+                <p class="small mb-2 text-muted-token flex-grow-1">
+                    Số bài đánh giá của du khách đang ở trạng thái chờ quản trị viên kiểm duyệt.
+                </p>
+                <a asp-area="Admin"
+                   asp-controller="Moderation"
+                   asp-action="Index"
+                   class="place-card-more">
+                    <span>Đi tới trang duyệt bài</span>
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="9 18 15 12 9 6" />
+                    </svg>
+                </a>
+            </article>
+        </div>
+
         <div class="col">
             <article class="admin-stat-card">
                 <div class="d-flex align-items-center justify-content-between">
