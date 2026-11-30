@@ -12,7 +12,7 @@ public class DbContextModelTests
         "Server=(localdb)\\mssqllocaldb;Database=NhaTrangTravelModelCheck;Trusted_Connection=True;";
 
     [Fact]
-    public void InMemoryModel_ContainsExactlyThreeDomainEntities()
+    public void InMemoryModel_ContainsExactlyFiveDomainEntities()
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
             .UseInMemoryDatabase(databaseName: $"ModelCheck_{Guid.NewGuid():N}")
@@ -26,7 +26,9 @@ public class DbContextModelTests
             .OrderBy(name => name)
             .ToArray();
 
-        Assert.Equal(new[] { nameof(Category), nameof(Place), nameof(User) }, entityNames);
+        Assert.Equal(
+            new[] { nameof(Article), nameof(Category), nameof(Place), nameof(Review), nameof(User) },
+            entityNames);
     }
 
     [Fact]

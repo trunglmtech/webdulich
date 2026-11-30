@@ -22,6 +22,129 @@ namespace NhaTrangTravel.Web.Data.Migrations
 
             SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
 
+            modelBuilder.Entity("NhaTrangTravel.Web.Models.Article", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("AuthorEmail")
+                        .HasMaxLength(100)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<string>("AuthorName")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(100)");
+
+                    b.Property<int?>("AuthorUserId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("BoostUntil")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int?>("CategoryId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Content")
+                        .IsRequired()
+                        .HasColumnType("nvarchar(max)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<decimal>("DonationTotal")
+                        .HasColumnType("decimal(18,0)")
+                        .HasDefaultValue(0m);
+
+                    b.Property<string>("ImageUrl")
+                        .HasMaxLength(500)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<bool>("IsFeatured")
+                        .HasColumnType("bit")
+                        .HasDefaultValue(false);
+
+                    b.Property<string>("Region")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)");
+
+                    b.Property<string>("Slug")
+                        .IsRequired()
+                        .HasMaxLength(220)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(220)");
+
+                    b.Property<string>("Status")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(20)")
+                        .HasDefaultValue("pending");
+
+                    b.Property<string>("Summary")
+                        .HasMaxLength(500)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(500)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(200)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(200)");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ViewCount")
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
+                    b.HasKey("Id")
+                        .HasName("PK_Articles");
+
+                    b.HasIndex("AuthorUserId")
+                        .HasDatabaseName("IX_Articles_AuthorUserId");
+
+                    b.HasIndex("BoostUntil")
+                        .IsDescending()
+                        .HasDatabaseName("IX_Articles_BoostUntil")
+                        .HasFilter("[BoostUntil] IS NOT NULL");
+
+                    b.HasIndex("CategoryId")
+                        .HasDatabaseName("IX_Articles_CategoryId");
+
+                    b.HasIndex("Region")
+                        .HasDatabaseName("IX_Articles_Region");
+
+                    b.HasIndex("Slug")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Articles_Slug");
+
+                    b.HasIndex("Status")
+                        .HasDatabaseName("IX_Articles_Status");
+
+                    b.ToTable("Articles", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Articles_DonationTotal", "[DonationTotal] >= 0");
+
+                            t.HasCheckConstraint("CK_Articles_Region", "[Region] IN (N'nha-trang', N'bac-nha-trang', N'nam-nha-trang', N'tay-nha-trang')");
+
+                            t.HasCheckConstraint("CK_Articles_Status", "[Status] IN (N'pending', N'approved', N'rejected')");
+
+                            t.HasCheckConstraint("CK_Articles_ViewCount", "[ViewCount] >= 0");
+                        });
+                });
+
             modelBuilder.Entity("NhaTrangTravel.Web.Models.Category", b =>
                 {
                     b.Property<int>("Id")
@@ -245,6 +368,52 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhaTrangTravel.Web.Models.Review", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("Comment")
+                        .HasMaxLength(1000)
+                        .IsUnicode(true)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("datetime2")
+                        .HasDefaultValueSql("SYSUTCDATETIME()");
+
+                    b.Property<int>("PlaceId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("Rating")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime?>("UpdatedAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("UserId")
+                        .HasColumnType("int");
+
+                    b.HasKey("Id")
+                        .HasName("PK_Reviews");
+
+                    b.HasIndex("UserId")
+                        .HasDatabaseName("IX_Reviews_UserId");
+
+                    b.HasIndex("PlaceId", "UserId")
+                        .IsUnique()
+                        .HasDatabaseName("UQ_Reviews_Place_User");
+
+                    b.ToTable("Reviews", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Reviews_Rating", "[Rating] BETWEEN 1 AND 5");
+                        });
+                });
+
             modelBuilder.Entity("NhaTrangTravel.Web.Models.User", b =>
                 {
                     b.Property<int>("Id")
@@ -313,6 +482,25 @@ namespace NhaTrangTravel.Web.Data.Migrations
                         });
                 });
 
+            modelBuilder.Entity("NhaTrangTravel.Web.Models.Article", b =>
+                {
+                    b.HasOne("NhaTrangTravel.Web.Models.User", "AuthorUser")
+                        .WithMany("Articles")
+                        .HasForeignKey("AuthorUserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Articles_Users");
+
+                    b.HasOne("NhaTrangTravel.Web.Models.Category", "Category")
+                        .WithMany("Articles")
+                        .HasForeignKey("CategoryId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .HasConstraintName("FK_Articles_Categories");
+
+                    b.Navigation("AuthorUser");
+
+                    b.Navigation("Category");
+                });
+
             modelBuilder.Entity("NhaTrangTravel.Web.Models.Place", b =>
                 {
                     b.HasOne("NhaTrangTravel.Web.Models.Category", "Category")
@@ -334,14 +522,46 @@ namespace NhaTrangTravel.Web.Data.Migrations
                     b.Navigation("CreatedByUser");
                 });
 
+            modelBuilder.Entity("NhaTrangTravel.Web.Models.Review", b =>
+                {
+                    b.HasOne("NhaTrangTravel.Web.Models.Place", "Place")
+                        .WithMany("Reviews")
+                        .HasForeignKey("PlaceId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("FK_Reviews_Places");
+
+                    b.HasOne("NhaTrangTravel.Web.Models.User", "User")
+                        .WithMany("Reviews")
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.NoAction)
+                        .IsRequired()
+                        .HasConstraintName("FK_Reviews_Users");
+
+                    b.Navigation("Place");
+
+                    b.Navigation("User");
+                });
+
             modelBuilder.Entity("NhaTrangTravel.Web.Models.Category", b =>
                 {
+                    b.Navigation("Articles");
+
                     b.Navigation("Places");
+                });
+
+            modelBuilder.Entity("NhaTrangTravel.Web.Models.Place", b =>
+                {
+                    b.Navigation("Reviews");
                 });
 
             modelBuilder.Entity("NhaTrangTravel.Web.Models.User", b =>
                 {
+                    b.Navigation("Articles");
+
                     b.Navigation("Places");
+
+                    b.Navigation("Reviews");
                 });
 #pragma warning restore 612, 618
         }

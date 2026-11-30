@@ -17,4 +17,6 @@ public class Category
     public DateTime? UpdatedAt { get; set; }
 
     public ICollection<Place> Places { get; set; } = new List<Place>();
+
+    public ICollection<Article> Articles { get; set; } = new List<Article>();
 }

@@ -16,6 +16,10 @@ public class ApplicationDbContext : DbContext
 
     public DbSet<Place> Places => Set<Place>();
 
+    public DbSet<Article> Articles => Set<Article>();
+
+    public DbSet<Review> Reviews => Set<Review>();
+
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
@@ -23,6 +27,8 @@ public class ApplicationDbContext : DbContext
         ConfigureUser(modelBuilder);
         ConfigureCategory(modelBuilder);
         ConfigurePlace(modelBuilder);
+        ConfigureArticle(modelBuilder);
+        ConfigureReview(modelBuilder);
     }
 
     private static void ConfigureUser(ModelBuilder modelBuilder)
@@ -324,6 +330,200 @@ public class ApplicationDbContext : DbContext
 
             entity.HasIndex(p => new { p.IsPublished, p.ApprovalStatus })
                 .HasDatabaseName("IX_Places_Public");
+        });
+    }
+
+    private static void ConfigureArticle(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Article>(entity =>
+        {
+            entity.ToTable("Articles", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Articles_Region",
+                    "[Region] IN (N'nha-trang', N'bac-nha-trang', N'nam-nha-trang', N'tay-nha-trang')");
+                table.HasCheckConstraint(
+                    "CK_Articles_Status",
+                    "[Status] IN (N'pending', N'approved', N'rejected')");
+                table.HasCheckConstraint(
+                    "CK_Articles_DonationTotal",
+                    "[DonationTotal] >= 0");
+                table.HasCheckConstraint(
+                    "CK_Articles_ViewCount",
+                    "[ViewCount] >= 0");
+            });
+
+            entity.HasKey(a => a.Id)
+                .HasName("PK_Articles");
+
+            entity.Property(a => a.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(a => a.Title)
+                .IsRequired()
+                .HasMaxLength(200)
+                .IsUnicode(true);
+
+            entity.Property(a => a.Slug)
+                .IsRequired()
+                .HasMaxLength(220)
+                .IsUnicode(true);
+
+            entity.Property(a => a.Summary)
+                .HasMaxLength(500)
+                .IsUnicode(true);
+
+            entity.Property(a => a.Content)
+                .IsRequired()
+                .HasColumnType("nvarchar(max)");
+
+            entity.Property(a => a.ImageUrl)
+                .HasMaxLength(500)
+                .IsUnicode(true);
+
+            entity.Property(a => a.Region)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(true);
+
+            entity.Property(a => a.CategoryId);
+
+            entity.Property(a => a.AuthorUserId);
+
+            entity.Property(a => a.AuthorName)
+                .IsRequired()
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(a => a.AuthorEmail)
+                .HasMaxLength(100)
+                .IsUnicode(true);
+
+            entity.Property(a => a.Status)
+                .IsRequired()
+                .HasMaxLength(20)
+                .IsUnicode(true)
+                .HasDefaultValue(ArticleStatuses.Pending)
+                .ValueGeneratedNever();
+
+            entity.Property(a => a.IsFeatured)
+                .IsRequired()
+                .HasDefaultValue(false)
+                .ValueGeneratedNever();
+
+            entity.Property(a => a.DonationTotal)
+                .IsRequired()
+                .HasColumnType("decimal(18,0)")
+                .HasDefaultValue(0m)
+                .ValueGeneratedNever();
+
+            entity.Property(a => a.BoostUntil)
+                .HasColumnType("datetime2");
+
+            entity.Property(a => a.ViewCount)
+                .IsRequired()
+                .HasDefaultValue(0)
+                .ValueGeneratedNever();
+
+            entity.Property(a => a.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(a => a.UpdatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasOne(a => a.Category)
+                .WithMany(c => c.Articles)
+                .HasForeignKey(a => a.CategoryId)
+                .HasConstraintName("FK_Articles_Categories")
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasOne(a => a.AuthorUser)
+                .WithMany(u => u.Articles)
+                .HasForeignKey(a => a.AuthorUserId)
+                .HasConstraintName("FK_Articles_Users")
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasIndex(a => a.Slug)
+                .IsUnique()
+                .HasDatabaseName("UQ_Articles_Slug");
+
+            entity.HasIndex(a => a.Status)
+                .HasDatabaseName("IX_Articles_Status");
+
+            entity.HasIndex(a => a.Region)
+                .HasDatabaseName("IX_Articles_Region");
+
+            entity.HasIndex(a => a.BoostUntil)
+                .IsDescending(true)
+                .HasFilter("[BoostUntil] IS NOT NULL")
+                .HasDatabaseName("IX_Articles_BoostUntil");
+
+            entity.HasIndex(a => a.CategoryId)
+                .HasDatabaseName("IX_Articles_CategoryId");
+
+            entity.HasIndex(a => a.AuthorUserId)
+                .HasDatabaseName("IX_Articles_AuthorUserId");
+        });
+    }
+
+    private static void ConfigureReview(ModelBuilder modelBuilder)
+    {
+        modelBuilder.Entity<Review>(entity =>
+        {
+            entity.ToTable("Reviews", table =>
+            {
+                table.HasCheckConstraint(
+                    "CK_Reviews_Rating",
+                    "[Rating] BETWEEN 1 AND 5");
+            });
+
+            entity.HasKey(r => r.Id)
+                .HasName("PK_Reviews");
+
+            entity.Property(r => r.Id)
+                .ValueGeneratedOnAdd();
+
+            entity.Property(r => r.PlaceId)
+                .IsRequired();
+
+            entity.Property(r => r.UserId)
+                .IsRequired();
+
+            entity.Property(r => r.Rating)
+                .IsRequired();
+
+            entity.Property(r => r.Comment)
+                .HasMaxLength(1000)
+                .IsUnicode(true);
+
+            entity.Property(r => r.CreatedAt)
+                .IsRequired()
+                .HasColumnType("datetime2")
+                .HasDefaultValueSql("SYSUTCDATETIME()");
+
+            entity.Property(r => r.UpdatedAt)
+                .HasColumnType("datetime2");
+
+            entity.HasOne(r => r.Place)
+                .WithMany(p => p.Reviews)
+                .HasForeignKey(r => r.PlaceId)
+                .HasConstraintName("FK_Reviews_Places")
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(r => r.User)
+                .WithMany(u => u.Reviews)
+                .HasForeignKey(r => r.UserId)
+                .HasConstraintName("FK_Reviews_Users")
+                .OnDelete(DeleteBehavior.NoAction);
+
+            entity.HasIndex(r => new { r.PlaceId, r.UserId })
+                .IsUnique()
+                .HasDatabaseName("UQ_Reviews_Place_User");
+
+            entity.HasIndex(r => r.UserId)
+                .HasDatabaseName("IX_Reviews_UserId");
         });
     }
 }
