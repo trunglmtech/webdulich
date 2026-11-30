@@ -1,0 +1,76 @@
+@using NhaTrangTravel.Web.Models
+@model Place
+@{
+    ViewData["Title"] = "Xóa địa điểm";
+    var isTourist = string.Equals(Model.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase);
+    var regionLabel = RegionLabels.GetLabel(Model.Region);
+}
+
+<section class="mb-4" aria-labelledby="delete-place-heading">
+    <div class="aurora-panel">
+        <span class="story-chapter-tag">Xác nhận xóa</span>
+        <h1 id="delete-place-heading" class="h3 fw-bold mb-1">Xóa địa điểm</h1>
+        <p class="mb-0 text-muted-token">
+            Thao tác xóa sẽ gỡ vĩnh viễn bản ghi địa điểm và tệp ảnh tải lên (nếu có). Không thể hoàn tác.
+        </p>
+    </div>
+</section>
+
+@if (isTourist)
+{
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>
+            <strong>Lưu ý:</strong> Đây là bài đánh giá do <strong>du khách</strong> (@(string.IsNullOrWhiteSpace(Model.AuthorName) ? "Ẩn danh" : Model.AuthorName)) đóng góp.
+            Hãy cân nhắc kỹ trước khi xóa vĩnh viễn.
+        </div>
+    </div>
+}
+
+<section class="aurora-panel">
+    <div class="row g-4 align-items-start">
+        @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+        {
+            <div class="col-12 col-md-4">
+                <img src="@Model.ImageUrl"
+                     alt="@Model.Name"
+                     class="img-fluid rounded border w-100 object-fit-cover"
+                     style="max-height: 220px;" />
+            </div>
+        }
+        <div class="col-12 @(string.IsNullOrWhiteSpace(Model.ImageUrl) ? string.Empty : "col-md-8")">
+            <h2 class="h4 fw-bold mb-2">@Model.Name</h2>
+            <dl class="row small mb-4">
+                <dt class="col-sm-4 text-muted-token">Danh mục</dt>
+                <dd class="col-sm-8">@(Model.Category?.Name ?? "Chưa phân loại")</dd>
+
+                <dt class="col-sm-4 text-muted-token">Khu vực</dt>
+                <dd class="col-sm-8">@(string.IsNullOrWhiteSpace(regionLabel) ? Model.Region : regionLabel)</dd>
+
+                <dt class="col-sm-4 text-muted-token">Địa chỉ</dt>
+                <dd class="col-sm-8">@Model.Address</dd>
+
+                <dt class="col-sm-4 text-muted-token">Nguồn bài</dt>
+                <dd class="col-sm-8">@(isTourist ? "Bài đánh giá du khách" : "Địa điểm quản trị")</dd>
+
+                <dt class="col-sm-4 text-muted-token">Slug</dt>
+                <dd class="col-sm-8"><code>@Model.Slug</code></dd>
+            </dl>
+
+            <form asp-area="Admin"
+                  asp-controller="Places"
+                  asp-action="Delete"
+                  asp-route-id="@Model.Id"
+                  method="post"
+                  class="d-flex flex-wrap gap-2">
+                @Html.AntiForgeryToken()
+                <button type="submit" class="btn btn-danger">Xác nhận xóa vĩnh viễn</button>
+                <a asp-area="Admin" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean">Hủy và quay lại</a>
+            </form>
+        </div>
+    </div>
+</section>

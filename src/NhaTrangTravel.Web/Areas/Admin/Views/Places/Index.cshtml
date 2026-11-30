@@ -1,0 +1,385 @@
+@using NhaTrangTravel.Web.Models
+@using NhaTrangTravel.Web.Services
+@using NhaTrangTravel.Web.ViewModels.Admin
+@model AdminPlaceIndexViewModel
+@{
+    ViewData["Title"] = "Quản lý địa điểm";
+    var successMessage = TempData["PlaceSuccess"] as string;
+    var warningMessage = TempData["PlaceWarning"] as string;
+    var items = Model.Places.Items;
+    var q = Model.Query;
+}
+
+<section class="mb-4" aria-labelledby="admin-places-heading">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Quản trị nội dung</span>
+                <h1 id="admin-places-heading" class="h3 fw-bold mb-1">Quản lý địa điểm du lịch</h1>
+                <p class="mb-0 text-muted-token">
+                    Xem và quản lý toàn bộ địa điểm quản trị và bài đánh giá du khách ở mọi trạng thái kiểm duyệt.
+                </p>
+            </div>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <span class="moderation-count-pill is-clear" role="status" aria-atomic="true">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                        <circle cx="12" cy="10" r="3" />
+                    </svg>
+                    <span>@Model.Places.TotalCount địa điểm</span>
+                </span>
+                <a asp-area="Admin"
+                   asp-controller="Places"
+                   asp-action="Create"
+                   class="btn btn-primary">
+                    <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                    </svg>
+                    <span>Thêm địa điểm</span>
+                </a>
+            </div>
+        </div>
+    </div>
+</section>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert-ocean-success mb-4 d-flex align-items-start gap-2" role="status" aria-live="polite">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <div>@successMessage</div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(warningMessage))
+{
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>@warningMessage</div>
+    </div>
+}
+
+<section class="mb-4" aria-label="Bộ lọc tìm kiếm địa điểm">
+    <form asp-area="Admin" asp-controller="Places" asp-action="Index" method="get" class="aurora-panel">
+        <div class="row g-3 align-items-end">
+            <div class="col-12 col-md-6 col-xl-3">
+                <label for="filter-keyword" class="form-label small fw-semibold">Từ khóa</label>
+                <input id="filter-keyword"
+                       name="Keyword"
+                       type="search"
+                       value="@q.Keyword"
+                       class="form-control"
+                       placeholder="Tên, địa chỉ hoặc tóm tắt..." />
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-2">
+                <label for="filter-category" class="form-label small fw-semibold">Danh mục</label>
+                <select id="filter-category" name="CategoryId" class="form-select">
+                    <option value="">Tất cả danh mục</option>
+                    @foreach (var cat in Model.Categories)
+                    {
+                        <option value="@cat.Id" selected="@(q.CategoryId == cat.Id ? "selected" : null)">@cat.Name</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-2">
+                <label for="filter-region" class="form-label small fw-semibold">Khu vực</label>
+                <select id="filter-region" name="Region" class="form-select">
+                    <option value="">Tất cả khu vực</option>
+                    @foreach (var region in Model.Regions)
+                    {
+                        <option value="@region.Key" selected="@(string.Equals(q.Region, region.Key, StringComparison.OrdinalIgnoreCase) ? "selected" : null)">@region.Label</option>
+                    }
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-2">
+                <label for="filter-status" class="form-label small fw-semibold">Trạng thái</label>
+                <select id="filter-status" name="ApprovalStatus" class="form-select">
+                    <option value="">Tất cả trạng thái</option>
+                    <option value="approved" selected="@(string.Equals(q.ApprovalStatus, "approved", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Đã duyệt</option>
+                    <option value="pending" selected="@(string.Equals(q.ApprovalStatus, "pending", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Chờ duyệt</option>
+                    <option value="rejected" selected="@(string.Equals(q.ApprovalStatus, "rejected", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Từ chối</option>
+                    <option value="hidden" selected="@(string.Equals(q.ApprovalStatus, "hidden", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Đang ẩn</option>
+                </select>
+            </div>
+
+            <div class="col-12 col-sm-6 col-xl-3">
+                <label for="filter-owner" class="form-label small fw-semibold">Nguồn bài</label>
+                <div class="d-flex gap-2">
+                    <select id="filter-owner" name="OwnerType" class="form-select">
+                        <option value="">Tất cả nguồn</option>
+                        <option value="admin" selected="@(string.Equals(q.OwnerType, "admin", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Quản trị viên</option>
+                        <option value="tourist" selected="@(string.Equals(q.OwnerType, "tourist", StringComparison.OrdinalIgnoreCase) ? "selected" : null)">Du khách</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary text-nowrap">Lọc</button>
+                    @if (Model.HasActiveFilters)
+                    {
+                        <a asp-area="Admin" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean text-nowrap">Xóa lọc</a>
+                    }
+                </div>
+            </div>
+        </div>
+    </form>
+</section>
+
+@if (items.Count == 0)
+{
+    <section class="empty-state-card" aria-labelledby="empty-places-heading">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z" />
+                <circle cx="12" cy="10" r="3" />
+            </svg>
+        </div>
+        <h2 id="empty-places-heading" class="h4 fw-bold mb-2">
+            @(Model.HasActiveFilters ? "Không tìm thấy địa điểm phù hợp" : "Chưa có địa điểm nào")
+        </h2>
+        <p class="text-muted-token mb-4">
+            @(Model.HasActiveFilters
+                ? "Thử thay đổi điều kiện lọc hoặc xóa bộ lọc để xem toàn bộ địa điểm."
+                : "Hãy thêm địa điểm du lịch đầu tiên cho Nha Trang Travel.")
+        </p>
+        @if (Model.HasActiveFilters)
+        {
+            <a asp-area="Admin" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean">
+                <span>Xem tất cả địa điểm</span>
+            </a>
+        }
+        else
+        {
+            <a asp-area="Admin" asp-controller="Places" asp-action="Create" class="btn btn-primary">
+                <span>Thêm địa điểm mới</span>
+            </a>
+        }
+    </section>
+}
+else
+{
+    <!-- Desktop & Tablet Table (>= 768px) -->
+    <section class="moderation-table-panel d-none d-md-block" aria-label="Danh sách địa điểm quản trị">
+        <div class="table-responsive">
+            <table class="table moderation-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Địa điểm</th>
+                        <th scope="col">Danh mục / Khu vực</th>
+                        <th scope="col">Nguồn</th>
+                        <th scope="col">Trạng thái</th>
+                        <th scope="col">Ngày tạo (UTC+7)</th>
+                        <th scope="col" class="text-end">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in items)
+                    {
+                        var isHot = item.BoostUntil.HasValue && item.BoostUntil.Value > Model.NowUtc;
+                        var regionLabel = RegionLabels.GetLabel(item.Region);
+                        var createdLocal = item.CreatedAt.AddHours(7);
+                        <tr>
+                            <td>
+                                <div class="d-flex align-items-center gap-3">
+                                    @if (!string.IsNullOrWhiteSpace(item.ImageUrl))
+                                    {
+                                        <img src="@item.ImageUrl"
+                                             alt="@item.Name"
+                                             width="56"
+                                             height="42"
+                                             class="rounded object-fit-cover flex-shrink-0 border" />
+                                    }
+                                    else
+                                    {
+                                        <div class="rounded border d-flex align-items-center justify-content-center flex-shrink-0 text-muted-token"
+                                             style="width: 56px; height: 42px;"
+                                             aria-hidden="true">
+                                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                                <rect x="3" y="3" width="18" height="18" rx="2" ry="2" />
+                                                <circle cx="8.5" cy="8.5" r="1.5" />
+                                                <polyline points="21 15 16 10 5 21" />
+                                            </svg>
+                                        </div>
+                                    }
+                                    <div class="min-w-0">
+                                        <div class="fw-bold text-foreground-token d-flex flex-wrap align-items-center gap-1">
+                                            <span>@item.Name</span>
+                                            @if (isHot)
+                                            {
+                                                <span class="badge text-bg-danger">HOT</span>
+                                            }
+                                            @if (item.IsFeatured)
+                                            {
+                                                <span class="badge text-bg-warning">Nổi bật</span>
+                                            }
+                                        </div>
+                                        <div class="small text-muted-token text-truncate" style="max-width: 22rem;" title="@item.Address">
+                                            @item.Address
+                                        </div>
+                                    </div>
+                                </div>
+                            </td>
+                            <td>
+                                <div class="d-flex flex-column gap-1">
+                                    <span class="place-badge place-badge-category">@(item.Category?.Name ?? "Chưa phân loại")</span>
+                                    <span class="small text-muted-token">@(string.IsNullOrWhiteSpace(regionLabel) ? item.Region : regionLabel)</span>
+                                </div>
+                            </td>
+                            <td>
+                                @if (string.Equals(item.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    <span class="place-badge place-badge-region">Du khách</span>
+                                }
+                                else
+                                {
+                                    <span class="place-badge place-badge-category">Quản trị</span>
+                                }
+                            </td>
+                            <td>
+                                <div class="d-flex flex-wrap gap-1">
+                                    @if (string.Equals(item.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="moderation-status-badge moderation-status-approved">Đã duyệt</span>
+                                    }
+                                    else if (string.Equals(item.ApprovalStatus, ApprovalStatuses.Pending, StringComparison.OrdinalIgnoreCase))
+                                    {
+                                        <span class="moderation-status-badge moderation-status-pending">Chờ duyệt</span>
+                                    }
+                                    else
+                                    {
+                                        <span class="moderation-status-badge moderation-status-rejected">Từ chối</span>
+                                    }
+
+                                    @if (!item.IsPublished)
+                                    {
+                                        <span class="badge text-bg-secondary">Ẩn</span>
+                                    }
+                                </div>
+                            </td>
+                            <td class="small text-muted-token text-nowrap">
+                                @createdLocal.ToString("dd/MM/yyyy HH:mm")
+                            </td>
+                            <td class="text-end text-nowrap">
+                                <div class="d-inline-flex align-items-center gap-2">
+                                    <a asp-area="Admin"
+                                       asp-controller="Places"
+                                       asp-action="Edit"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-outline-ocean btn-sm">
+                                        <span>Sửa</span>
+                                    </a>
+                                    <a asp-area="Admin"
+                                       asp-controller="Places"
+                                       asp-action="Delete"
+                                       asp-route-id="@item.Id"
+                                       class="btn btn-outline-danger btn-sm">
+                                        <span>Xóa</span>
+                                    </a>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Mobile Cards (< 768px) -->
+    <section class="d-md-none d-flex flex-column gap-3" aria-label="Danh sách địa điểm dạng thẻ">
+        @foreach (var item in items)
+        {
+            var isHot = item.BoostUntil.HasValue && item.BoostUntil.Value > Model.NowUtc;
+            var regionLabel = RegionLabels.GetLabel(item.Region);
+            <article class="aurora-panel">
+                <div class="d-flex align-items-start justify-content-between gap-2 mb-2">
+                    <h2 class="h6 fw-bold mb-0">@item.Name</h2>
+                    <div class="d-flex flex-wrap gap-1 flex-shrink-0">
+                        @if (isHot)
+                        {
+                            <span class="badge text-bg-danger">HOT</span>
+                        }
+                        @if (string.Equals(item.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="moderation-status-badge moderation-status-approved">Đã duyệt</span>
+                        }
+                        else if (string.Equals(item.ApprovalStatus, ApprovalStatuses.Pending, StringComparison.OrdinalIgnoreCase))
+                        {
+                            <span class="moderation-status-badge moderation-status-pending">Chờ duyệt</span>
+                        }
+                        else
+                        {
+                            <span class="moderation-status-badge moderation-status-rejected">Từ chối</span>
+                        }
+                        @if (!item.IsPublished)
+                        {
+                            <span class="badge text-bg-secondary">Ẩn</span>
+                        }
+                    </div>
+                </div>
+                <p class="small text-muted-token mb-2">@item.Address</p>
+                <div class="d-flex flex-wrap gap-2 small mb-3">
+                    <span class="place-badge place-badge-category">@(item.Category?.Name ?? "Chưa phân loại")</span>
+                    <span class="place-badge place-badge-region">@(string.IsNullOrWhiteSpace(regionLabel) ? item.Region : regionLabel)</span>
+                    <span class="place-badge place-badge-region">@(string.Equals(item.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase) ? "Du khách" : "Quản trị")</span>
+                </div>
+                <div class="d-flex gap-2">
+                    <a asp-area="Admin" asp-controller="Places" asp-action="Edit" asp-route-id="@item.Id" class="btn btn-outline-ocean btn-sm flex-fill">Sửa</a>
+                    <a asp-area="Admin" asp-controller="Places" asp-action="Delete" asp-route-id="@item.Id" class="btn btn-outline-danger btn-sm flex-fill">Xóa</a>
+                </div>
+            </article>
+        }
+    </section>
+
+    @if (Model.Places.TotalPages > 1)
+    {
+        <nav class="mt-4 d-flex justify-content-center" aria-label="Phân trang danh sách địa điểm">
+            <ul class="pagination mb-0">
+                <li class="page-item @(Model.Places.Page > 1 ? string.Empty : "disabled")">
+                    <a class="page-link"
+                       asp-area="Admin"
+                       asp-controller="Places"
+                       asp-action="Index"
+                       asp-route-Keyword="@q.Keyword"
+                       asp-route-CategoryId="@q.CategoryId"
+                       asp-route-Region="@q.Region"
+                       asp-route-ApprovalStatus="@q.ApprovalStatus"
+                       asp-route-OwnerType="@q.OwnerType"
+                       asp-route-Page="@(Model.Places.Page - 1)">Trước</a>
+                </li>
+                @for (var p = 1; p <= Model.Places.TotalPages; p++)
+                {
+                    <li class="page-item @(p == Model.Places.Page ? "active" : string.Empty)">
+                        <a class="page-link"
+                           asp-area="Admin"
+                           asp-controller="Places"
+                           asp-action="Index"
+                           asp-route-Keyword="@q.Keyword"
+                           asp-route-CategoryId="@q.CategoryId"
+                           asp-route-Region="@q.Region"
+                           asp-route-ApprovalStatus="@q.ApprovalStatus"
+                           asp-route-OwnerType="@q.OwnerType"
+                           asp-route-Page="@p">@p</a>
+                    </li>
+                }
+                <li class="page-item @(Model.Places.Page < Model.Places.TotalPages ? string.Empty : "disabled")">
+                    <a class="page-link"
+                       asp-area="Admin"
+                       asp-controller="Places"
+                       asp-action="Index"
+                       asp-route-Keyword="@q.Keyword"
+                       asp-route-CategoryId="@q.CategoryId"
+                       asp-route-Region="@q.Region"
+                       asp-route-ApprovalStatus="@q.ApprovalStatus"
+                       asp-route-OwnerType="@q.OwnerType"
+                       asp-route-Page="@(Model.Places.Page + 1)">Sau</a>
+                </li>
+            </ul>
+        </nav>
+    }
+}

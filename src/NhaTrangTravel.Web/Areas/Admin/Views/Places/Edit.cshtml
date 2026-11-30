@@ -1,0 +1,60 @@
+@using NhaTrangTravel.Web.Services
+@model AdminPlaceFormModel
+@{
+    ViewData["Title"] = "Chỉnh sửa địa điểm";
+    var placeId = ViewData["PlaceId"] is int id ? id : 0;
+    var currentSlug = ViewData["CurrentSlug"] as string;
+}
+
+<section class="mb-4" aria-labelledby="edit-place-heading">
+    <div class="aurora-panel">
+        <span class="story-chapter-tag">Quản trị nội dung</span>
+        <h1 id="edit-place-heading" class="h3 fw-bold mb-1">Chỉnh sửa địa điểm</h1>
+        <p class="mb-0 text-muted-token">
+            Slug hiện tại: <code>@currentSlug</code> (được giữ nguyên khi đổi tên để không làm gãy liên kết cũ).
+        </p>
+    </div>
+</section>
+
+<section class="aurora-panel">
+    <form asp-area="Admin"
+          asp-controller="Places"
+          asp-action="Edit"
+          asp-route-id="@placeId"
+          method="post"
+          enctype="multipart/form-data">
+        @Html.AntiForgeryToken()
+
+        <partial name="_PlaceFormFields" model="Model" />
+
+        <div class="d-flex flex-wrap gap-2 mt-4 pt-3 border-top">
+            <button type="submit" class="btn btn-primary">Cập nhật địa điểm</button>
+            <a asp-area="Admin" asp-controller="Places" asp-action="Index" class="btn btn-outline-ocean">Hủy và quay lại</a>
+        </div>
+    </form>
+</section>
+
+@section Scripts {
+    <script>
+        (function () {
+            var input = document.getElementById('place-image-input');
+            var wrap = document.getElementById('place-image-preview-wrap');
+            var img = document.getElementById('place-image-preview');
+            if (!input || !wrap || !img) return;
+            input.addEventListener('change', function () {
+                var file = input.files && input.files[0];
+                if (!file) {
+                    wrap.classList.add('d-none');
+                    img.removeAttribute('src');
+                    return;
+                }
+                var reader = new FileReader();
+                reader.onload = function (e) {
+                    img.src = e.target.result;
+                    wrap.classList.remove('d-none');
+                };
+                reader.readAsDataURL(file);
+            });
+        })();
+    </script>
+}
