@@ -275,8 +275,7 @@ erDiagram
 | `IX_Articles_BoostUntil` | `Articles` | `BoostUntil DESC` *(Filtered: `WHERE BoostUntil IS NOT NULL`)* | Truy vấn bài viết đang boost (**HOT**) |
 | `IX_Articles_CategoryId` | `Articles` | `CategoryId` | Lọc bài viết theo danh mục |
 | `IX_Articles_AuthorUserId` | `Articles` | `AuthorUserId` | Tra cứu bài viết theo tác giả đã đăng nhập |
-| `UQ_Reviews_Place_User` | `Reviews` | `PlaceId`, `UserId` (Unique) | Đảm bảo mỗi user chỉ đánh giá 1 lần / địa điểm |
-| `IX_Reviews_PlaceId` | `Reviews` | `PlaceId` | Lấy danh sách đánh giá và tính `AVG(Rating)` theo địa điểm |
+| `UQ_Reviews_Place_User` | `Reviews` | `PlaceId`, `UserId` (Unique) | Đảm bảo mỗi user chỉ đánh giá 1 lần / địa điểm; đồng thời phục vụ tra cứu và tính `AVG(Rating)` theo `PlaceId` (không cần `IX_Reviews_PlaceId` riêng) |
 | `IX_Reviews_UserId` | `Reviews` | `UserId` | Tra cứu đánh giá theo người dùng |
 
 ### 4.3. Đánh đổi thiết kế cho hàng đợi Donate (`IMemoryCache`)
@@ -404,7 +403,7 @@ CREATE TABLE dbo.Reviews (
     CONSTRAINT UQ_Reviews_Place_User UNIQUE (PlaceId, UserId)
 );
 
-CREATE INDEX IX_Reviews_PlaceId ON dbo.Reviews(PlaceId);
+-- UQ_Reviews_Place_User (PlaceId, UserId) đã tạo unique index với cột dẫn đầu PlaceId nên không cần IX_Reviews_PlaceId riêng.
 CREATE INDEX IX_Reviews_UserId ON dbo.Reviews(UserId);
 ```
 
