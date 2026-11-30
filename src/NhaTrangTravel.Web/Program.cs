@@ -30,7 +30,6 @@ builder.Services.AddScoped<IAdminPlaceService, AdminPlaceService>();
 builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ISlugService, VietnameseSlugService>();
 builder.Services.AddScoped<IFileUploadService, LocalFileUploadService>();
-builder.Services.AddScoped<ITouristPostService, TouristPostService>();
 builder.Services.AddScoped<IArticleService, ArticleService>();
 builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<AuthCookieEvents>();
@@ -72,20 +71,6 @@ builder.Services.AddRateLimiter(options =>
             {
                 PermitLimit = 10,
                 Window = TimeSpan.FromMinutes(1),
-                QueueLimit = 0,
-                AutoReplenishment = true
-            });
-    });
-
-    options.AddPolicy(RateLimitPolicies.SubmitReview, httpContext =>
-    {
-        var ipAddress = httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown";
-        return RateLimitPartition.GetFixedWindowLimiter(
-            partitionKey: $"submit-review:{ipAddress}",
-            factory: _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 3,
-                Window = TimeSpan.FromMinutes(10),
                 QueueLimit = 0,
                 AutoReplenishment = true
             });
@@ -142,10 +127,6 @@ builder.Services.AddRateLimiter(options =>
         if (context.HttpContext.Request.Path.StartsWithSegments("/bai-viet/dang-bai", StringComparison.OrdinalIgnoreCase))
         {
             message = "Bạn đã gửi quá nhiều bài viết (tối đa 3 bài trong 10 phút). Vui lòng thử lại sau ít phút.";
-        }
-        else if (context.HttpContext.Request.Path.StartsWithSegments("/dia-diem/gui-bai", StringComparison.OrdinalIgnoreCase))
-        {
-            message = "Bạn đã gửi quá nhiều bài đánh giá (tối đa 3 bài trong 10 phút). Vui lòng thử lại sau ít phút.";
         }
         else if (pathValue.EndsWith("/ung-ho", StringComparison.OrdinalIgnoreCase))
         {
