@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Claims;
 using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.Mvc;
@@ -31,6 +32,7 @@ builder.Services.AddScoped<ICategoryService, CategoryService>();
 builder.Services.AddScoped<ISlugService, VietnameseSlugService>();
 builder.Services.AddScoped<IFileUploadService, LocalFileUploadService>();
 builder.Services.AddScoped<IArticleService, ArticleService>();
+builder.Services.AddScoped<IReviewService, ReviewService>();
 builder.Services.AddScoped<IDonationService, DonationService>();
 builder.Services.AddScoped<AuthCookieEvents>();
 
@@ -104,6 +106,24 @@ builder.Services.AddRateLimiter(options =>
             });
     });
 
+    options.AddPolicy(RateLimitPolicies.Review, httpContext =>
+    {
+        var userId = httpContext.User.FindFirstValue(ClaimTypes.NameIdentifier);
+        var partitionKey = !string.IsNullOrWhiteSpace(userId)
+            ? $"review:user:{userId}"
+            : $"review:ip:{httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown"}";
+
+        return RateLimitPartition.GetFixedWindowLimiter(
+            partitionKey: partitionKey,
+            factory: _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(10),
+                QueueLimit = 0,
+                AutoReplenishment = true
+            });
+    });
+
     options.OnRejected = async (context, cancellationToken) =>
     {
         var logger = context.HttpContext.RequestServices.GetRequiredService<ILogger<Program>>();
@@ -131,6 +151,10 @@ builder.Services.AddRateLimiter(options =>
         else if (pathValue.EndsWith("/ung-ho", StringComparison.OrdinalIgnoreCase))
         {
             message = "Bạn đã tạo quá nhiều yêu cầu ủng hộ (tối đa 3 yêu cầu trong 10 phút). Vui lòng thử lại sau ít phút.";
+        }
+        else if (pathValue.EndsWith("/danh-gia", StringComparison.OrdinalIgnoreCase))
+        {
+            message = "Bạn đã gửi quá nhiều đánh giá (tối đa 10 lần trong 10 phút). Vui lòng thử lại sau ít phút.";
         }
         else
         {
@@ -176,9 +200,9 @@ app.UseStatusCodePagesWithReExecute("/Home/StatusCode/{0}");
 
 app.UseRouting();
 
-app.UseRateLimiter();
-
 app.UseAuthentication();
+// UseRateLimiter đặt sau UseAuthentication để policy "review" đọc được claim UserId.
+app.UseRateLimiter();
 app.UseAuthorization();
 
 app.MapControllerRoute(
