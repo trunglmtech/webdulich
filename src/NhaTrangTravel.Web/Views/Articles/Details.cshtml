@@ -14,10 +14,19 @@
         </nav>
 
         <header class="mb-4">
-            <div class="d-flex flex-wrap gap-2 mb-3">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
                 @if (Model.IsHot)
                 {
-                    <span class="badge bg-danger">HOT</span>
+                    <span class="badge-hot">
+                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M8.5 14.5A2.5 2.5 0 0 0 11 12c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7 7 0 1 1-14 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z" />
+                        </svg>
+                        <span>HOT</span>
+                    </span>
+                    @if (!string.IsNullOrWhiteSpace(Model.BoostUntilVietnamText))
+                    {
+                        <span class="small text-muted">đẩy đến @Model.BoostUntilVietnamText</span>
+                    }
                 }
                 @if (Model.IsFeatured)
                 {
@@ -55,6 +64,39 @@
         }
 
         <div class="fs-6 lh-lg mb-5" style="white-space: pre-line;">@Model.Content</div>
+
+        @if (Model.CanDonate || Model.DonationTotal > 0)
+        {
+            <section class="p-4 rounded-3 border bg-light mb-4" aria-label="Ủng hộ bài viết">
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-3">
+                    <div>
+                        <h2 class="h5 fw-bold mb-1">Ủng hộ bài viết cộng đồng</h2>
+                        @if (Model.DonationTotal > 0)
+                        {
+                            <p class="mb-1 fw-semibold text-body">
+                                Đã nhận ủng hộ: @Model.DonationTotal.ToString("N0")đ
+                            </p>
+                        }
+                        <p class="small text-muted mb-0">
+                            Ủng hộ để đẩy bài viết lên vị trí <strong>HOT</strong> ở đầu trang chủ và danh sách bài viết.
+                        </p>
+                    </div>
+                    @if (Model.CanDonate)
+                    {
+                        <a asp-area=""
+                           asp-controller="Articles"
+                           asp-action="Donate"
+                           asp-route-slug="@Model.Slug"
+                           class="btn btn-accent">
+                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                            </svg>
+                            <span>Ủng hộ bài viết</span>
+                        </a>
+                    }
+                </div>
+            </section>
+        }
 
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 pt-4 border-top">
             <a asp-controller="Articles" asp-action="Index" class="btn btn-outline-secondary">

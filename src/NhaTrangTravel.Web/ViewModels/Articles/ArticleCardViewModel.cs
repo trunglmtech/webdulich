@@ -15,6 +15,11 @@ public sealed class ArticleCardViewModel
     public string AuthorName { get; init; } = string.Empty;
     public bool IsFeatured { get; init; }
     public bool IsHot { get; init; }
+    public DateTime? BoostUntil { get; init; }
+    public string? BoostUntilVietnamDateText =>
+        IsHot && BoostUntil.HasValue
+            ? ArticleDonateGuideViewModel.FormatVietnamDate(BoostUntil.Value)
+            : null;
     public DateTime CreatedAt { get; init; }
 
     public static ArticleCardViewModel FromArticle(Article article, DateTime utcNow) =>
@@ -31,6 +36,7 @@ public sealed class ArticleCardViewModel
             AuthorName = article.AuthorName,
             IsFeatured = article.IsFeatured,
             IsHot = article.BoostUntil.HasValue && article.BoostUntil.Value > utcNow,
+            BoostUntil = article.BoostUntil,
             CreatedAt = article.CreatedAt
         };
 }

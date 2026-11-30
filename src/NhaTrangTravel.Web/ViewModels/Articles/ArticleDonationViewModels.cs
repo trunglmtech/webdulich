@@ -2,14 +2,14 @@ using System.ComponentModel.DataAnnotations;
 using System.Globalization;
 using NhaTrangTravel.Web.Models;
 
-namespace NhaTrangTravel.Web.ViewModels.Places;
+namespace NhaTrangTravel.Web.ViewModels.Articles;
 
 /// <summary>
-/// ViewModel cho trang chọn mức ủng hộ bài review (<c>GET/POST /dia-diem/{id}/ung-ho</c>).
+/// ViewModel cho trang chọn mức ủng hộ bài viết (<c>GET/POST /bai-viet/{slug}/ung-ho</c>).
 /// Chống overposting: form chỉ bind <see cref="AmountVnd"/> và <see cref="DonorName"/>;
 /// số ngày đẩy bài luôn ánh xạ phía server từ <see cref="DonationTiers"/>.
 /// </summary>
-public sealed class DonateFormViewModel
+public sealed class ArticleDonateFormViewModel
 {
     [Required(ErrorMessage = "Vui lòng chọn một mức tiền ủng hộ.")]
     [Display(Name = "Mức tiền ủng hộ")]
@@ -19,18 +19,18 @@ public sealed class DonateFormViewModel
     [Display(Name = "Tên người ủng hộ (không bắt buộc)")]
     public string? DonorName { get; set; }
 
-    // Thông tin hiển thị ngữ cảnh bài viết (do Controller nạp từ PlaceService, không tin từ client)
-    public int PlaceId { get; set; }
+    // Thông tin hiển thị ngữ cảnh bài viết (do Controller nạp từ ArticleService, không tin từ client)
+    public int ArticleId { get; set; }
 
-    public string PlaceName { get; set; } = string.Empty;
+    public string ArticleTitle { get; set; } = string.Empty;
 
-    public string PlaceSlug { get; set; } = string.Empty;
+    public string ArticleSlug { get; set; } = string.Empty;
 
     public string RegionLabel { get; set; } = string.Empty;
 
-    public string CategoryName { get; set; } = string.Empty;
+    public string? CategoryName { get; set; }
 
-    public string? AuthorName { get; set; }
+    public string AuthorName { get; set; } = string.Empty;
 
     public decimal DonationTotal { get; set; }
 
@@ -42,19 +42,19 @@ public sealed class DonateFormViewModel
 }
 
 /// <summary>
-/// ViewModel cho trang hướng dẫn chuyển khoản mô phỏng (<c>GET /dia-diem/{id}/ung-ho/huong-dan?ref=...</c>).
+/// ViewModel cho trang hướng dẫn chuyển khoản mô phỏng (<c>GET /bai-viet/{slug}/ung-ho/huong-dan?ref=...</c>).
 /// </summary>
-public sealed class DonateGuideViewModel
+public sealed class ArticleDonateGuideViewModel
 {
     public const string DemoBankName = "Ngân hàng Thương mại Cổ phần Biển Xanh (DEMO)";
     public const string DemoAccountNumber = "0000 1234 5678 (Tài khoản giả lập)";
     public const string DemoAccountHolder = "NHA TRANG TRAVEL DEMO";
 
-    public int PlaceId { get; init; }
+    public int ArticleId { get; init; }
 
-    public string PlaceName { get; init; } = string.Empty;
+    public string ArticleTitle { get; init; } = string.Empty;
 
-    public string PlaceSlug { get; init; } = string.Empty;
+    public string ArticleSlug { get; init; } = string.Empty;
 
     public int AmountVnd { get; init; }
 
@@ -76,7 +76,7 @@ public sealed class DonateGuideViewModel
 
     public string AccountHolder => DemoAccountHolder;
 
-    public static DonateGuideViewModel FromRequest(DonationRequest request)
+    public static ArticleDonateGuideViewModel FromRequest(DonationRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -84,11 +84,11 @@ public sealed class DonateGuideViewModel
             ? tier.AmountLabel
             : $"{request.AmountVnd:N0} đ";
 
-        return new DonateGuideViewModel
+        return new ArticleDonateGuideViewModel
         {
-            PlaceId = request.PlaceId,
-            PlaceName = request.PlaceName,
-            PlaceSlug = request.PlaceSlug,
+            ArticleId = request.ArticleId,
+            ArticleTitle = request.ArticleTitle,
+            ArticleSlug = request.ArticleSlug,
             AmountVnd = request.AmountVnd,
             AmountLabel = amountLabel,
             Days = request.Days,

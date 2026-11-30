@@ -330,7 +330,11 @@
                         {
                             var isOwn = currentUserId.HasValue && currentUserId.Value == review.UserId;
                             var timestamp = review.UpdatedAt ?? review.CreatedAt;
-                            var formattedTime = DonateGuideViewModel.FormatVietnamDate(timestamp);
+                            var formattedTime = (timestamp.Kind == DateTimeKind.Utc
+                                ? timestamp
+                                : DateTime.SpecifyKind(timestamp, DateTimeKind.Utc))
+                                .AddHours(7)
+                                .ToString("dd/MM/yyyy", System.Globalization.CultureInfo.InvariantCulture);
 
                             <li class="review-item @(isOwn ? "review-item-own" : string.Empty)">
                                 <div class="review-item-header">
