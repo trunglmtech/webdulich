@@ -1,0 +1,79 @@
+@model NhaTrangTravel.Web.ViewModels.Admin.AdminArticleDetailViewModel
+@using NhaTrangTravel.Web.Models
+@{
+    ViewData["Title"] = $"Kiểm duyệt: {Model.Title}";
+}
+
+<nav aria-label="Điều hướng" class="mb-3">
+    <ol class="breadcrumb small mb-0">
+        <li class="breadcrumb-item"><a asp-area="Admin" asp-controller="Dashboard" asp-action="Index">Tổng quan</a></li>
+        <li class="breadcrumb-item"><a asp-area="Admin" asp-controller="Articles" asp-action="Index">Duyệt bài viết</a></li>
+        <li class="breadcrumb-item active" aria-current="page">#@Model.Id</li>
+    </ol>
+</nav>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-4">
+        <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-3">
+            <div>
+                <div class="d-flex flex-wrap gap-2 mb-2">
+                    @if (Model.Status == ArticleStatuses.Approved)
+                    {
+                        <span class="badge bg-success">Đã duyệt</span>
+                    }
+                    else if (Model.Status == ArticleStatuses.Rejected)
+                    {
+                        <span class="badge bg-danger">Đã từ chối</span>
+                    }
+                    else
+                    {
+                        <span class="badge bg-warning text-dark">Chờ duyệt</span>
+                    }
+                    <span class="badge bg-secondary">@Model.RegionLabel</span>
+                    @if (!string.IsNullOrWhiteSpace(Model.CategoryName))
+                    {
+                        <span class="badge bg-light text-dark border">@Model.CategoryName</span>
+                    }
+                </div>
+                <h1 class="h3 fw-bold mb-1">@Model.Title</h1>
+                <div class="text-muted small">
+                    Tác giả: <strong class="text-body">@Model.AuthorName</strong>
+                    @if (!string.IsNullOrWhiteSpace(Model.AuthorEmail))
+                    {
+                        <span>(@Model.AuthorEmail)</span>
+                    }
+                    • Ngày gửi: @Model.CreatedAt.ToString("dd/MM/yyyy HH:mm")
+                </div>
+            </div>
+
+            <div class="d-flex flex-wrap gap-2">
+                <form asp-area="Admin" asp-controller="Articles" asp-action="Approve" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-success">Duyệt bài</button>
+                </form>
+                <form asp-area="Admin" asp-controller="Articles" asp-action="Reject" asp-route-id="@Model.Id" method="post">
+                    @Html.AntiForgeryToken()
+                    <button type="submit" class="btn btn-outline-danger">Từ chối</button>
+                </form>
+                <a asp-area="Admin" asp-controller="Articles" asp-action="Index" class="btn btn-outline-secondary">Quay lại</a>
+            </div>
+        </div>
+
+        @if (!string.IsNullOrWhiteSpace(Model.ImageUrl))
+        {
+            <div class="mb-4">
+                <img src="@Model.ImageUrl" alt="@Model.Title" class="img-fluid rounded-3" style="max-height: 420px;" />
+            </div>
+        }
+
+        @if (!string.IsNullOrWhiteSpace(Model.Summary))
+        {
+            <div class="p-3 bg-light rounded-2 mb-4">
+                <div class="small text-uppercase text-muted fw-semibold mb-1">Tóm tắt</div>
+                <p class="mb-0">@Model.Summary</p>
+            </div>
+        }
+
+        <div class="fs-6 lh-lg" style="white-space: pre-line;">@Model.Content</div>
+    </div>
+</div>
