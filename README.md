@@ -35,7 +35,7 @@
 - Trang tổng quan (`Dashboard`) thống kê số lượng địa điểm, danh mục, người dùng và lượt xem.
 - Quản lý danh mục địa điểm (`Categories`): xem danh sách, thêm, sửa và xóa (chặn xóa khi còn địa điểm tham chiếu).
 - Quản lý địa điểm du lịch (`Places`): xem, tìm kiếm, thêm, sửa, xóa kèm chọn khu vực và tải lên hình ảnh đại diện.
-- Duyệt hoặc từ chối bài review do khách gửi và xác nhận yêu cầu ủng hộ đẩy bài.
+- Duyệt hoặc từ chối **bài viết cộng đồng do khách gửi (`Articles`)** và xác nhận yêu cầu ủng hộ đẩy bài.
 
 ### Bảo mật
 - **Băm mật khẩu**: sử dụng BCrypt (`BCrypt.Net-Next`) với work factor `12`, giới hạn mật khẩu theo chuẩn 72 byte UTF-8.
@@ -96,7 +96,7 @@ webdulich/
 Vai trò từng thư mục chính trong `src/NhaTrangTravel.Web/`:
 - **Controllers/**: tiếp nhận HTTP request khu vực công khai và xác thực, gọi dịch vụ nghiệp vụ và trả về View hoặc chuyển hướng.
 - **Views/**: giao diện Razor (`.cshtml`) dùng chung `_Layout.cshtml` cho khách truy cập và các màn hình tài khoản.
-- **Models/**: ánh xạ 3 bảng cơ sở dữ liệu (`User`, `Category`, `Place`).
+- **Models/**: ánh xạ 5 bảng cơ sở dữ liệu (**3 bảng lõi** `User`, `Category`, `Place` + **2 bảng mở rộng** `Article`, `Review`).
 - **ViewModels/**: tách biệt dữ liệu biểu mẫu và validation khỏi thực thể CSDL để chống overposting.
 - **Services/**: đóng gói nghiệp vụ xác thực, băm mật khẩu BCrypt, chống brute-force và sự kiện kiểm tra Cookie.
 - **Data/**: cấu hình Fluent API (`ApplicationDbContext`), EF Core Migrations và `DbSeeder`.
@@ -215,7 +215,7 @@ Chạy toàn bộ bộ kiểm thử tự động:
 dotnet test
 ```
 
-Hiện tại dự án có **60 bài kiểm thử tự động** trong `tests/NhaTrangTravel.Tests`, chia thành 8 nhóm:
+Hiện tại dự án có **257 bài kiểm thử tự động** trong `tests/NhaTrangTravel.Tests` (bao gồm kiểm thử đơn vị và kiểm thử tích hợp cho xác thực, phân quyền, quản trị, tìm kiếm/lọc và mô hình dữ liệu). Một số nhóm nền tảng tiêu biểu:
 
 | Nhóm kiểm thử | Số lượng | Phạm vi kiểm chứng |
 |---|---|---|
