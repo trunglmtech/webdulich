@@ -33,13 +33,14 @@ public class ArticleServiceTests
     private static ArticleFormModel CreateValidModel(
         int? categoryId = null,
         string? title = null,
+        string? content = null,
         string? region = null,
         IFormFile? imageFile = null) =>
         new()
         {
             Title = title ?? "Kinh nghiệm khám phá Hòn Mun Nha Trang cực chi tiết",
             Summary = "Tóm tắt lịch trình đi Hòn Mun trong 1 ngày.",
-            Content = "Hòn Mun là một trong những hòn đảo đẹp nhất vịnh Nha Trang với làn nước trong xanh và rạn san hô phong phú.",
+            Content = content ?? "Hòn Mun là một trong những hòn đảo đẹp nhất vịnh Nha Trang với làn nước trong xanh và rạn san hô phong phú.",
             Region = region ?? RegionLabels.NhaTrangKey,
             CategoryId = categoryId,
             AuthorName = "Nguyễn Văn An",
@@ -47,6 +48,7 @@ public class ArticleServiceTests
             ImageFile = imageFile
         };
 
+    // 1. Submit hợp lệ -> tạo Articles, Status = pending, AuthorUserId NULL với khách vãng lai
     [Fact]
     public async Task SubmitAsync_GuestUser_CreatesPendingArticleWithNullAuthorUserId()
     {
@@ -61,7 +63,6 @@ public class ArticleServiceTests
             Assert.Null(article.AuthorUserId);
             Assert.False(article.IsFeatured);
             Assert.Null(article.BoostUntil);
-            Assert.Equal("kinh-nghiem-kham-pha-hon-mun-nha-trang-cuc-chi-tiet", article.Slug);
             Assert.Empty(db.Places);
         }
         finally
@@ -70,6 +71,7 @@ public class ArticleServiceTests
         }
     }
 
+    // 2. Submit khi đã đăng nhập -> AuthorUserId = id user đó
     [Fact]
     public async Task SubmitAsync_AuthenticatedUser_AssignsAuthorUserId()
     {
@@ -92,6 +94,25 @@ public class ArticleServiceTests
         }
     }
 
+    // 3. Slug sinh đúng tiếng Việt
+    [Fact]
+    public async Task SubmitAsync_VietnameseTitle_GeneratesAsciiSlugCorrectly()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var id = await service.SubmitAsync(CreateValidModel(title: "Bắc Nha Trang có gì chơi"), null);
+            var article = await db.Articles.SingleAsync(a => a.Id == id);
+            Assert.Equal("bac-nha-trang-co-gi-choi", article.Slug);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 4. Submit 2 bài cùng tiêu đề -> slug khác nhau (hậu tố), không lỗi
     [Fact]
     public async Task SubmitAsync_DuplicateTitle_AppendsNumericSuffixToSlug()
     {
@@ -114,20 +135,18 @@ public class ArticleServiceTests
         }
     }
 
+    // 5a. Title quá ngắn -> lỗi validation
     [Fact]
-    public async Task SubmitAsync_InvalidRegionOrCategory_ThrowsArticleValidationException()
+    public async Task SubmitAsync_TitleTooShort_ThrowsArticleValidationException()
     {
         await using var db = CreateInMemoryDb();
         var (service, tempRoot) = CreateService(db);
         try
         {
-            var badRegionEx = await Assert.ThrowsAsync<ArticleValidationException>(
-                () => service.SubmitAsync(CreateValidModel(region: "ha-noi"), null));
-            Assert.Equal(nameof(ArticleFormModel.Region), badRegionEx.FieldName);
-
-            var badCatEx = await Assert.ThrowsAsync<ArticleValidationException>(
-                () => service.SubmitAsync(CreateValidModel(categoryId: 999), null));
-            Assert.Equal(nameof(ArticleFormModel.CategoryId), badCatEx.FieldName);
+            var ex = await Assert.ThrowsAsync<ArticleValidationException>(
+                () => service.SubmitAsync(CreateValidModel(title: "Ngắn"), null));
+            Assert.Equal(nameof(ArticleFormModel.Title), ex.FieldName);
+            Assert.Empty(db.Articles);
         }
         finally
         {
@@ -135,6 +154,293 @@ public class ArticleServiceTests
         }
     }
 
+    // 5b. Content quá ngắn -> lỗi validation
+    [Fact]
+    public async Task SubmitAsync_ContentTooShort_ThrowsArticleValidationException()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var ex = await Assert.ThrowsAsync<ArticleValidationException>(
+                () => service.SubmitAsync(CreateValidModel(content: "Nội dung quá ngắn"), null));
+            Assert.Equal(nameof(ArticleFormModel.Content), ex.FieldName);
+            Assert.Empty(db.Articles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 6. CategoryId không tồn tại -> lỗi rõ ràng
+    [Fact]
+    public async Task SubmitAsync_NonExistentCategoryId_ThrowsArticleValidationException()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var ex = await Assert.ThrowsAsync<ArticleValidationException>(
+                () => service.SubmitAsync(CreateValidModel(categoryId: 999), null));
+            Assert.Equal(nameof(ArticleFormModel.CategoryId), ex.FieldName);
+            Assert.Empty(db.Articles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 7. Region không hợp lệ -> lỗi
+    [Fact]
+    public async Task SubmitAsync_InvalidRegion_ThrowsArticleValidationException()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var ex = await Assert.ThrowsAsync<ArticleValidationException>(
+                () => service.SubmitAsync(CreateValidModel(region: "ha-noi"), null));
+            Assert.Equal(nameof(ArticleFormModel.Region), ex.FieldName);
+            Assert.Empty(db.Articles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 8. Upload ảnh sai định dạng -> lỗi, không tạo bản ghi
+    [Fact]
+    public async Task SubmitAsync_InvalidImageFormat_ThrowsAndDoesNotCreateRecord()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var fakeBytes = "MZ\x90\x00not-an-image"u8.ToArray();
+            var badFile = new FormFile(new MemoryStream(fakeBytes), 0, fakeBytes.Length, "ImageFile", "bad.exe")
+            {
+                Headers = new HeaderDictionary(),
+                ContentType = "application/octet-stream"
+            };
+
+            var ex = await Assert.ThrowsAsync<ArticleValidationException>(
+                () => service.SubmitAsync(CreateValidModel(imageFile: badFile), null));
+            Assert.Equal(nameof(ArticleFormModel.ImageFile), ex.FieldName);
+            Assert.Empty(db.Articles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 9. Upload xong nhưng DB lỗi -> file bị dọn, không để rác
+    [Fact]
+    public async Task SubmitAsync_DbFailureAfterImageUpload_DeletesUploadedFile()
+    {
+        await using var db = CreateInMemoryDb();
+        var tempRoot = Path.Combine(Path.GetTempPath(), "ntt-articles-cleanup-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+        try
+        {
+            var env = new TestWebHostEnvironment(tempRoot);
+            var slugService = new VietnameseSlugService(db);
+            var uploadService = new LocalFileUploadService(env, NullLogger<LocalFileUploadService>.Instance);
+
+            var service = new ArticleService(
+                db,
+                slugService,
+                uploadService,
+                NullLogger<ArticleService>.Instance,
+                saveChangesAsync: _ => throw new InvalidOperationException("DB down"),
+                isSlugUniqueViolation: _ => false);
+
+            var validPng = CreateFakePngFormFile("beach.png");
+            await Assert.ThrowsAsync<InvalidOperationException>(
+                () => service.SubmitAsync(CreateValidModel(imageFile: validPng), null));
+
+            var uploadsDir = Path.Combine(tempRoot, "uploads", "places");
+            var remainingFiles = Directory.Exists(uploadsDir) ? Directory.GetFiles(uploadsDir) : Array.Empty<string>();
+            Assert.Empty(remainingFiles);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 10. GetPublishedAsync KHÔNG trả bài pending/rejected
+    [Fact]
+    public async Task GetPublishedAsync_ExcludesPendingAndRejectedArticles()
+    {
+        await using var db = CreateInMemoryDb();
+        var now = DateTime.UtcNow;
+        db.Articles.AddRange(
+            new Article { Title = "Bài chờ duyệt", Slug = "bai-cho-duyet", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Pending, CreatedAt = now },
+            new Article { Title = "Bài bị từ chối", Slug = "bai-bi-tu-choi", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Rejected, CreatedAt = now },
+            new Article { Title = "Bài đã duyệt", Slug = "bai-da-duyet", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, CreatedAt = now }
+        );
+        await db.SaveChangesAsync();
+
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var result = await service.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 9 });
+            Assert.Equal(1, result.TotalCount);
+            Assert.Equal("bai-da-duyet", result.Items[0].Slug);
+            Assert.Null(await service.GetPublishedBySlugAsync("bai-cho-duyet"));
+            Assert.Null(await service.GetPublishedBySlugAsync("bai-bi-tu-choi"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 11. ApproveAsync -> Status = approved, bài xuất hiện trong GetPublishedAsync
+    [Fact]
+    public async Task ApproveAsync_UpdatesStatusToApproved_AndMakesArticlePublished()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var id = await service.SubmitAsync(CreateValidModel(title: "Bài viết chờ duyệt để công khai"), null);
+            Assert.Empty((await service.GetPublishedAsync(new ArticleQuery())).Items);
+
+            var ok = await service.ApproveAsync(id, "admin");
+            Assert.True(ok);
+
+            var article = await db.Articles.SingleAsync(a => a.Id == id);
+            Assert.Equal(ArticleStatuses.Approved, article.Status);
+            Assert.Single((await service.GetPublishedAsync(new ArticleQuery())).Items);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 12. RejectAsync -> Status = rejected, bài KHÔNG xuất hiện
+    [Fact]
+    public async Task RejectAsync_UpdatesStatusToRejected_AndKeepsArticleHidden()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var id = await service.SubmitAsync(CreateValidModel(title: "Bài viết sẽ bị từ chối"), null);
+            var ok = await service.RejectAsync(id, "admin");
+            Assert.True(ok);
+
+            var article = await db.Articles.SingleAsync(a => a.Id == id);
+            Assert.Equal(ArticleStatuses.Rejected, article.Status);
+            Assert.Empty((await service.GetPublishedAsync(new ArticleQuery())).Items);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 13. ApproveAsync / RejectAsync id không tồn tại -> false, không ném exception
+    [Fact]
+    public async Task ApproveAndRejectAsync_NonExistentId_ReturnsFalseWithoutThrowing()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            Assert.False(await service.ApproveAsync(99999, "admin"));
+            Assert.False(await service.RejectAsync(99999, "admin"));
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 14. ApproveAsync gọi 2 lần -> idempotent, dữ liệu không đổi
+    [Fact]
+    public async Task ApproveAsync_CalledTwice_IsIdempotent()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var id = await service.SubmitAsync(CreateValidModel(title: "Bài viết kiểm tra idempotent"), null);
+            Assert.True(await service.ApproveAsync(id, "admin"));
+            var firstUpdatedAt = (await db.Articles.AsNoTracking().SingleAsync(a => a.Id == id)).UpdatedAt;
+
+            Assert.True(await service.ApproveAsync(id, "admin"));
+            var secondUpdatedAt = (await db.Articles.AsNoTracking().SingleAsync(a => a.Id == id)).UpdatedAt;
+
+            Assert.Equal(firstUpdatedAt, secondUpdatedAt);
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 15. Sắp xếp danh sách công khai: BoostUntil > now -> IsFeatured -> CreatedAt desc
+    [Fact]
+    public async Task GetPublishedAsync_OrdersHotThenFeaturedThenNewest()
+    {
+        await using var db = CreateInMemoryDb();
+        var now = DateTime.UtcNow;
+        db.Articles.AddRange(
+            new Article { Title = "Bài thường cũ", Slug = "bai-thuong-cu", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, CreatedAt = now.AddDays(-2) },
+            new Article { Title = "Bài thường mới", Slug = "bai-thuong-moi", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, CreatedAt = now.AddDays(-1) },
+            new Article { Title = "Bài nổi bật", Slug = "bai-noi-bat", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, IsFeatured = true, CreatedAt = now.AddDays(-3) },
+            new Article { Title = "Bài HOT đang boost", Slug = "bai-hot", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, BoostUntil = now.AddDays(3), CreatedAt = now.AddDays(-5) }
+        );
+        await db.SaveChangesAsync();
+
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var result = await service.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 9 });
+            Assert.Equal(
+                new[] { "bai-hot", "bai-noi-bat", "bai-thuong-moi", "bai-thuong-cu" },
+                result.Items.Select(a => a.Slug).ToArray());
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 16. GetPendingCountAsync đếm đúng số bài pending
+    [Fact]
+    public async Task GetPendingCountAsync_CountsOnlyPendingArticles()
+    {
+        await using var db = CreateInMemoryDb();
+        var (service, tempRoot) = CreateService(db);
+        try
+        {
+            var id1 = await service.SubmitAsync(CreateValidModel(title: "Bài viết số một về Nha Trang"), null);
+            var id2 = await service.SubmitAsync(CreateValidModel(title: "Bài viết số hai về Nha Trang"), null);
+            await service.SubmitAsync(CreateValidModel(title: "Bài viết số ba về Nha Trang"), null);
+
+            Assert.Equal(3, await service.GetPendingCountAsync());
+
+            await service.ApproveAsync(id1, "admin");
+            Assert.Equal(2, await service.GetPendingCountAsync());
+
+            await service.RejectAsync(id2, "admin");
+            Assert.Equal(1, await service.GetPendingCountAsync());
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
+        }
+    }
+
+    // 17. Slug collision DbUpdateException retry up to MaxSlugRetryAttempts
     [Fact]
     public async Task SubmitAsync_SlugCollisionDbUpdateException_RetriesUpToMaxAttempts()
     {
@@ -177,95 +483,22 @@ public class ArticleServiceTests
         }
     }
 
+    // 18. RejectAsync gọi 2 lần -> idempotent
     [Fact]
-    public async Task SubmitAsync_DbFailureAfterImageUpload_DeletesUploadedFile()
-    {
-        await using var db = CreateInMemoryDb();
-        var tempRoot = Path.Combine(Path.GetTempPath(), "ntt-articles-cleanup-" + Guid.NewGuid().ToString("N"));
-        Directory.CreateDirectory(tempRoot);
-        try
-        {
-            var env = new TestWebHostEnvironment(tempRoot);
-            var slugService = new VietnameseSlugService(db);
-            var uploadService = new LocalFileUploadService(env, NullLogger<LocalFileUploadService>.Instance);
-
-            var service = new ArticleService(
-                db,
-                slugService,
-                uploadService,
-                NullLogger<ArticleService>.Instance,
-                saveChangesAsync: _ => throw new InvalidOperationException("DB down"),
-                isSlugUniqueViolation: _ => false);
-
-            var validPng = CreateFakePngFormFile("beach.png");
-            await Assert.ThrowsAsync<InvalidOperationException>(
-                () => service.SubmitAsync(CreateValidModel(imageFile: validPng), null));
-
-            var uploadsDir = Path.Combine(tempRoot, "uploads", "places");
-            var remainingFiles = Directory.Exists(uploadsDir) ? Directory.GetFiles(uploadsDir) : Array.Empty<string>();
-            Assert.Empty(remainingFiles);
-        }
-        finally
-        {
-            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
-        }
-    }
-
-    [Fact]
-    public async Task GetPublishedAsync_OnlyReturnsApproved_AndOrdersHotThenFeaturedThenNewest()
-    {
-        await using var db = CreateInMemoryDb();
-        var now = DateTime.UtcNow;
-        db.Articles.AddRange(
-            new Article { Title = "Bài chờ duyệt", Slug = "bai-cho-duyet", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Pending, CreatedAt = now },
-            new Article { Title = "Bài bị từ chối", Slug = "bai-bi-tu-choi", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Rejected, CreatedAt = now },
-            new Article { Title = "Bài thường cũ", Slug = "bai-thuong-cu", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, CreatedAt = now.AddDays(-2) },
-            new Article { Title = "Bài nổi bật", Slug = "bai-noi-bat", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, IsFeatured = true, CreatedAt = now.AddDays(-3) },
-            new Article { Title = "Bài HOT đang boost", Slug = "bai-hot", Content = new string('a', 60), Region = RegionLabels.NhaTrangKey, AuthorName = "A", Status = ArticleStatuses.Approved, BoostUntil = now.AddDays(3), CreatedAt = now.AddDays(-5) }
-        );
-        await db.SaveChangesAsync();
-
-        var (service, tempRoot) = CreateService(db);
-        try
-        {
-            var result = await service.GetPublishedAsync(new ArticleQuery { Page = 1, PageSize = 9 });
-            Assert.Equal(3, result.TotalCount);
-            Assert.Equal(new[] { "bai-hot", "bai-noi-bat", "bai-thuong-cu" }, result.Items.Select(a => a.Slug).ToArray());
-
-            Assert.Null(await service.GetPublishedBySlugAsync("bai-cho-duyet"));
-            Assert.Null(await service.GetPublishedBySlugAsync("bai-bi-tu-choi"));
-            Assert.NotNull(await service.GetPublishedBySlugAsync("bai-hot"));
-        }
-        finally
-        {
-            if (Directory.Exists(tempRoot)) Directory.Delete(tempRoot, true);
-        }
-    }
-
-    [Fact]
-    public async Task ApproveAndRejectAsync_UpdateStatusIdempotently_AndUpdatePendingCount()
+    public async Task RejectAsync_CalledTwice_IsIdempotent()
     {
         await using var db = CreateInMemoryDb();
         var (service, tempRoot) = CreateService(db);
         try
         {
-            var id1 = await service.SubmitAsync(CreateValidModel(title: "Bài viết số một về Nha Trang"), null);
-            var id2 = await service.SubmitAsync(CreateValidModel(title: "Bài viết số hai về Nha Trang"), null);
+            var id = await service.SubmitAsync(CreateValidModel(title: "Bài viết kiểm tra reject idempotent"), null);
+            Assert.True(await service.RejectAsync(id, "admin"));
+            var firstUpdatedAt = (await db.Articles.AsNoTracking().SingleAsync(a => a.Id == id)).UpdatedAt;
 
-            Assert.Equal(2, await service.GetPendingCountAsync());
+            Assert.True(await service.RejectAsync(id, "admin"));
+            var secondUpdatedAt = (await db.Articles.AsNoTracking().SingleAsync(a => a.Id == id)).UpdatedAt;
 
-            Assert.True(await service.ApproveAsync(id1, "admin"));
-            Assert.True(await service.ApproveAsync(id1, "admin")); // idempotent
-            Assert.Equal(ArticleStatuses.Approved, (await db.Articles.SingleAsync(a => a.Id == id1)).Status);
-            Assert.Equal(1, await service.GetPendingCountAsync());
-
-            Assert.True(await service.RejectAsync(id2, "admin"));
-            Assert.True(await service.RejectAsync(id2, "admin")); // idempotent
-            Assert.Equal(ArticleStatuses.Rejected, (await db.Articles.SingleAsync(a => a.Id == id2)).Status);
-            Assert.Equal(0, await service.GetPendingCountAsync());
-
-            Assert.False(await service.ApproveAsync(99999, "admin"));
-            Assert.False(await service.RejectAsync(99999, "admin"));
+            Assert.Equal(firstUpdatedAt, secondUpdatedAt);
         }
         finally
         {
@@ -275,7 +508,6 @@ public class ArticleServiceTests
 
     private static IFormFile CreateFakePngFormFile(string fileName)
     {
-        // Minimal valid 1x1 PNG header + bytes
         byte[] pngBytes =
         [
             0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,

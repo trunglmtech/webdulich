@@ -22,16 +22,154 @@ public class ArticlesControllerTests
         return match.Groups[1].Value;
     }
 
+    private static async Task SeedArticleAsync(
+        ArticlesTestFactory factory,
+        string title,
+        string slug,
+        string status = ArticleStatuses.Approved,
+        string region = RegionLabels.NhaTrangKey,
+        int? categoryId = null,
+        string? content = null,
+        DateTime? boostUntil = null)
+    {
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        db.Articles.Add(new Article
+        {
+            Title = title,
+            Slug = slug,
+            Summary = "Tóm tắt bài viết " + title,
+            Content = content ?? "Nội dung bài viết du lịch Nha Trang đủ dài trên năm mươi ký tự hợp lệ cho kiểm thử.",
+            Region = region,
+            CategoryId = categoryId,
+            AuthorName = "Tác Giả Test",
+            Status = status,
+            BoostUntil = boostUntil,
+            CreatedAt = DateTime.UtcNow
+        });
+        await db.SaveChangesAsync();
+    }
+
+    // 1. GET /bai-viet -> 200
     [Fact]
-    public async Task Post_Create_ValidSubmission_CreatesPendingArticle_AndHidesFromPublic()
+    public async Task Get_Index_Returns200()
+    {
+        using var factory = new ArticlesTestFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/bai-viet");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    // 2. GET /bai-viet KHÔNG chứa tiêu đề bài pending
+    [Fact]
+    public async Task Get_Index_DoesNotContainPendingOrRejectedArticles()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Bài đã duyệt hiển thị công khai", "bai-da-duyet", ArticleStatuses.Approved);
+        await SeedArticleAsync(factory, "Bài đang chờ duyệt bí mật", "bai-cho-duyet", ArticleStatuses.Pending);
+        await SeedArticleAsync(factory, "Bài bị từ chối ẩn hoàn toàn", "bai-tu-choi", ArticleStatuses.Rejected);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync("/bai-viet")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Bài đã duyệt hiển thị công khai", html);
+        Assert.DoesNotContain("Bài đang chờ duyệt bí mật", html);
+        Assert.DoesNotContain("Bài bị từ chối ẩn hoàn toàn", html);
+    }
+
+    // 3. GET /bai-viet/{slug} bài approved -> 200
+    [Fact]
+    public async Task Get_Details_ApprovedArticle_Returns200()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Chi tiết bài đã duyệt", "chi-tiet-bai-da-duyet", ArticleStatuses.Approved);
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/bai-viet/chi-tiet-bai-da-duyet");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Chi tiết bài đã duyệt", html);
+    }
+
+    // 4. GET /bai-viet/{slug} bài pending -> 404
+    [Fact]
+    public async Task Get_Details_PendingArticle_Returns404()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Bài chưa duyệt không được xem", "bai-chua-duyet", ArticleStatuses.Pending);
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/bai-viet/bai-chua-duyet");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // 5. GET /bai-viet/{slug} slug không tồn tại -> 404
+    [Fact]
+    public async Task Get_Details_NonExistentSlug_Returns404()
+    {
+        using var factory = new ArticlesTestFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/bai-viet/slug-khong-ton-tai-12345");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // 6. GET /bai-viet?region=bac-nha-trang chỉ trả bài khu vực đó
+    [Fact]
+    public async Task Get_Index_FilterByRegion_ReturnsOnlyMatchingRegionArticles()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Bài ở Bắc Nha Trang", "bai-bac-nt", ArticleStatuses.Approved, RegionLabels.BacNhaTrangKey);
+        await SeedArticleAsync(factory, "Bài ở Nam Nha Trang", "bai-nam-nt", ArticleStatuses.Approved, RegionLabels.NamNhaTrangKey);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync("/bai-viet?region=bac-nha-trang")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Bài ở Bắc Nha Trang", html);
+        Assert.DoesNotContain("Bài ở Nam Nha Trang", html);
+    }
+
+    // 7. GET /bai-viet?region=khong-hop-le -> 200, không 500 (fallback tất cả)
+    [Fact]
+    public async Task Get_Index_InvalidRegion_Returns200FallbackAll()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Bài ở Bắc Nha Trang", "bai-bac-nt", ArticleStatuses.Approved, RegionLabels.BacNhaTrangKey);
+        await SeedArticleAsync(factory, "Bài ở Nam Nha Trang", "bai-nam-nt", ArticleStatuses.Approved, RegionLabels.NamNhaTrangKey);
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/bai-viet?region=khong-hop-le");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Bài ở Bắc Nha Trang", html);
+        Assert.Contains("Bài ở Nam Nha Trang", html);
+    }
+
+    // 8. GET /bai-viet/dang-bai -> 200
+    [Fact]
+    public async Task Get_Create_Returns200WithFormAndAntiforgeryToken()
+    {
+        using var factory = new ArticlesTestFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/bai-viet/dang-bai");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.NotEmpty(ExtractAntiforgeryToken(html));
+    }
+
+    // 9. POST /bai-viet/dang-bai hợp lệ -> 302, DB có bản ghi pending, không lọt ra công khai
+    [Fact]
+    public async Task Post_Create_ValidSubmission_Redirects302_CreatesPendingArticle_AndHidesFromPublic()
     {
         using var factory = new ArticlesTestFactory();
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
 
-        var getResponse = await client.GetAsync("/bai-viet/dang-bai");
-        Assert.Equal(HttpStatusCode.OK, getResponse.StatusCode);
-        var token = ExtractAntiforgeryToken(await getResponse.Content.ReadAsStringAsync());
-
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync("/bai-viet/dang-bai")).Content.ReadAsStringAsync());
         var form = new Dictionary<string, string>
         {
             ["__RequestVerificationToken"] = token,
@@ -47,12 +185,6 @@ public class ArticlesControllerTests
         Assert.Equal(HttpStatusCode.Redirect, postResponse.StatusCode);
         Assert.Equal("/bai-viet/dang-bai/hoan-tat", postResponse.Headers.Location?.OriginalString);
 
-        var successResponse = await client.GetAsync("/bai-viet/dang-bai/hoan-tat");
-        Assert.Equal(HttpStatusCode.OK, successResponse.StatusCode);
-        var successHtml = WebUtility.HtmlDecode(await successResponse.Content.ReadAsStringAsync());
-        Assert.Contains("đang chờ duyệt", successHtml, StringComparison.OrdinalIgnoreCase);
-
-        // Verify stored in Articles with Status=pending, NOT in Places
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var article = await db.Articles.SingleAsync();
@@ -60,17 +192,35 @@ public class ArticlesControllerTests
         Assert.Null(article.AuthorUserId);
         Assert.Empty(db.Places);
 
-        // Pending article must NOT appear on /bai-viet, /bai-viet/{slug}, or Home
-        var listHtml = await (await client.GetAsync("/bai-viet")).Content.ReadAsStringAsync();
-        Assert.DoesNotContain(article.Title, listHtml);
-
-        var detailResponse = await client.GetAsync($"/bai-viet/{article.Slug}");
-        Assert.Equal(HttpStatusCode.NotFound, detailResponse.StatusCode);
-
-        var homeHtml = await (await client.GetAsync("/")).Content.ReadAsStringAsync();
-        Assert.DoesNotContain(article.Title, homeHtml);
+        Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync($"/bai-viet/{article.Slug}")).StatusCode);
     }
 
+    // 10. POST thiếu trường bắt buộc -> 200 kèm lỗi, KHÔNG tạo bản ghi
+    [Fact]
+    public async Task Post_Create_MissingRequiredFields_Returns200WithErrorsAndDoesNotInsert()
+    {
+        using var factory = new ArticlesTestFactory();
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync("/bai-viet/dang-bai")).Content.ReadAsStringAsync());
+        var form = new Dictionary<string, string>
+        {
+            ["__RequestVerificationToken"] = token,
+            ["Title"] = "",
+            ["Content"] = "",
+            ["Region"] = RegionLabels.NhaTrangKey,
+            ["AuthorName"] = ""
+        };
+
+        var response = await client.PostAsync("/bai-viet/dang-bai", new FormUrlEncodedContent(form));
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Empty(db.Articles);
+    }
+
+    // 11. POST thiếu anti-forgery token -> 400
     [Fact]
     public async Task Post_Create_MissingAntiforgeryToken_Returns400AndDoesNotInsert()
     {
@@ -93,6 +243,28 @@ public class ArticlesControllerTests
         Assert.Empty(db.Articles);
     }
 
+    // 12. XSS: submit nội dung chứa <script> -> khi render lại phải encode (không thực thi)
+    [Fact]
+    public async Task Post_Create_ScriptTagInContent_IsHtmlEncodedWhenApprovedAndRendered()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(
+            factory,
+            "Bài viết kiểm tra XSS an toàn",
+            "bai-viet-kiem-tra-xss",
+            ArticleStatuses.Approved,
+            content: "Nội dung có <script>alert('xss')</script> phải được mã hóa an toàn khi hiển thị.");
+
+        var client = factory.CreateClient();
+        var detailResp = await client.GetAsync("/bai-viet/bai-viet-kiem-tra-xss");
+        Assert.Equal(HttpStatusCode.OK, detailResp.StatusCode);
+
+        var rawHtml = await detailResp.Content.ReadAsStringAsync();
+        Assert.DoesNotContain("<script>alert('xss')</script>", rawHtml);
+        Assert.Contains("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;", rawHtml);
+    }
+
+    // 13. Upload ảnh sai định dạng -> không tạo bản ghi và không để file rác
     [Fact]
     public async Task Post_Create_InvalidImageFormat_DoesNotInsertOrLeaveGarbageFile()
     {
@@ -124,6 +296,7 @@ public class ArticlesControllerTests
         Assert.Empty(files);
     }
 
+    // 14. Rate limit: POST lần thứ 4 trong 10 phút -> 429
     [Fact]
     public async Task Post_Create_ExceedingThreeRequestsInTenMinutes_Returns429TooManyRequests()
     {
@@ -158,41 +331,77 @@ public class ArticlesControllerTests
         Assert.Equal(HttpStatusCode.TooManyRequests, fourthResp.StatusCode);
     }
 
+    // 15. Trang chủ hiển thị bài viết cộng đồng đã duyệt kèm badge HOT và ẩn bài pending
     [Fact]
-    public async Task ApprovedArticle_RendersHtmlEncodedContent_AndAppearsOnHomeWithHotBadge()
+    public async Task Get_Home_ShowsApprovedCommunityArticlesWithHotBadge_AndHidesPending()
     {
         using var factory = new ArticlesTestFactory();
-        using (var scope = factory.Services.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            db.Articles.Add(new Article
-            {
-                Title = "Bài viết HOT Nha Trang",
-                Slug = "bai-viet-hot-nha-trang",
-                Summary = "Tóm tắt an toàn",
-                Content = "Nội dung có <script>alert('xss')</script> phải được mã hóa an toàn.",
-                Region = RegionLabels.NhaTrangKey,
-                AuthorName = "Tác Giả HOT",
-                Status = ArticleStatuses.Approved,
-                BoostUntil = DateTime.UtcNow.AddDays(5),
-                CreatedAt = DateTime.UtcNow
-            });
-            await db.SaveChangesAsync();
-        }
+        await SeedArticleAsync(factory, "Bài viết HOT Nha Trang", "bai-viet-hot", ArticleStatuses.Approved, boostUntil: DateTime.UtcNow.AddDays(5));
+        await SeedArticleAsync(factory, "Bài viết pending ẩn trên trang chủ", "bai-viet-pending-home", ArticleStatuses.Pending);
 
         var client = factory.CreateClient();
-
-        var detailResp = await client.GetAsync("/bai-viet/bai-viet-hot-nha-trang");
-        Assert.Equal(HttpStatusCode.OK, detailResp.StatusCode);
-        var detailHtml = await detailResp.Content.ReadAsStringAsync();
-        Assert.DoesNotContain("<script>alert('xss')</script>", detailHtml);
-        Assert.Contains("&lt;script&gt;alert(&#x27;xss&#x27;)&lt;/script&gt;", detailHtml);
-
         var homeResp = await client.GetAsync("/");
         Assert.Equal(HttpStatusCode.OK, homeResp.StatusCode);
+
         var homeHtml = WebUtility.HtmlDecode(await homeResp.Content.ReadAsStringAsync());
         Assert.Contains("Bài viết HOT Nha Trang", homeHtml);
         Assert.Contains("HOT", homeHtml);
+        Assert.DoesNotContain("Bài viết pending ẩn trên trang chủ", homeHtml);
+    }
+
+    // 16. GET /bai-viet/dang-bai/hoan-tat -> 200 nói rõ "đang chờ duyệt"
+    [Fact]
+    public async Task Get_CreateSuccess_Returns200WithPendingNotice()
+    {
+        using var factory = new ArticlesTestFactory();
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/bai-viet/dang-bai/hoan-tat");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("đang chờ duyệt", html, StringComparison.OrdinalIgnoreCase);
+    }
+
+    // 17. GET /bai-viet?keyword=... lọc đúng theo từ khóa
+    [Fact]
+    public async Task Get_Index_FilterByKeyword_ReturnsMatchingArticles()
+    {
+        using var factory = new ArticlesTestFactory();
+        await SeedArticleAsync(factory, "Ẩm thực bún cá Nha Trang ngon tuyệt", "bun-ca-nha-trang", ArticleStatuses.Approved);
+        await SeedArticleAsync(factory, "Lặn ngắm san hô Hòn Mun", "lan-san-ho-hon-mun", ArticleStatuses.Approved);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync("/bai-viet?keyword=b%C3%BAn%20c%C3%A1")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Ẩm thực bún cá Nha Trang ngon tuyệt", html);
+        Assert.DoesNotContain("Lặn ngắm san hô Hòn Mun", html);
+    }
+
+    // 18. GET /bai-viet?categoryId=... lọc đúng theo danh mục
+    [Fact]
+    public async Task Get_Index_FilterByCategoryId_ReturnsMatchingArticles()
+    {
+        using var factory = new ArticlesTestFactory();
+        int cat1Id, cat2Id;
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var c1 = new Category { Name = "Biển đảo", Slug = "bien-dao" };
+            var c2 = new Category { Name = "Ẩm thực", Slug = "am-thuc" };
+            db.Categories.AddRange(c1, c2);
+            await db.SaveChangesAsync();
+            cat1Id = c1.Id;
+            cat2Id = c2.Id;
+        }
+
+        await SeedArticleAsync(factory, "Bài thuộc danh mục Biển đảo", "bai-bien-dao", ArticleStatuses.Approved, categoryId: cat1Id);
+        await SeedArticleAsync(factory, "Bài thuộc danh mục Ẩm thực", "bai-am-thuc", ArticleStatuses.Approved, categoryId: cat2Id);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync($"/bai-viet?categoryId={cat1Id}")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Bài thuộc danh mục Biển đảo", html);
+        Assert.DoesNotContain("Bài thuộc danh mục Ẩm thực", html);
     }
 
     internal sealed class ArticlesTestFactory : WebApplicationFactory<Program>

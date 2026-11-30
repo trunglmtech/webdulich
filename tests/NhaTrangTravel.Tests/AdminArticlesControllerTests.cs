@@ -28,6 +28,7 @@ public class AdminArticlesControllerTests
         return match.Groups[1].Value;
     }
 
+    // 1. Chưa đăng nhập GET /Admin/Articles -> 302 tới Login
     [Fact]
     public async Task Get_AdminArticles_Unauthenticated_Redirects302ToLogin()
     {
@@ -39,6 +40,7 @@ public class AdminArticlesControllerTests
         Assert.Contains("/Account/Login", response.Headers.Location?.OriginalString ?? string.Empty);
     }
 
+    // 2. Role = User GET /Admin/Articles -> 403
     [Fact]
     public async Task Get_AdminArticles_UserRole_Returns403Forbidden()
     {
@@ -49,34 +51,113 @@ public class AdminArticlesControllerTests
         Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
     }
 
+    // 3. Role = User POST /Admin/Articles/Approve/{id} -> 403 và dữ liệu không đổi
+    [Fact]
+    public async Task Post_Approve_UserRole_Returns403AndDoesNotChangeStatus()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "User");
+        var articleId = await SeedArticleAsync(factory, "Bài viết không được user duyệt");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync("/bai-viet/dang-bai")).Content.ReadAsStringAsync());
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Approve/{articleId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(ArticleStatuses.Pending, (await db.Articles.SingleAsync(a => a.Id == articleId)).Status);
+    }
+
+    // 4. Role = User POST /Admin/Articles/Reject/{id} -> 403 và dữ liệu không đổi
+    [Fact]
+    public async Task Post_Reject_UserRole_Returns403AndDoesNotChangeStatus()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "User");
+        var articleId = await SeedArticleAsync(factory, "Bài viết không được user từ chối");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var token = ExtractAntiforgeryToken(await (await client.GetAsync("/bai-viet/dang-bai")).Content.ReadAsStringAsync());
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Reject/{articleId}",
+            new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
+
+        Assert.Equal(HttpStatusCode.Forbidden, response.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.Equal(ArticleStatuses.Pending, (await db.Articles.SingleAsync(a => a.Id == articleId)).Status);
+    }
+
+    // 5. Role = Admin GET /Admin/Articles -> 200, thấy bài pending
+    [Fact]
+    public async Task Get_AdminArticles_AdminRole_Returns200WithPendingArticles()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        await SeedArticleAsync(factory, "Bài viết đang chờ duyệt hiển thị cho Admin");
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/Admin/Articles");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Bài viết đang chờ duyệt hiển thị cho Admin", html);
+    }
+
+    // 6. GET /Admin/Articles/Details/{id} bài pending -> 200
+    [Fact]
+    public async Task Get_Details_PendingArticle_Returns200WithFullContent()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        var articleId = await SeedArticleAsync(factory, "Chi tiết bài pending cần kiểm duyệt");
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync($"/Admin/Articles/Details/{articleId}");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Chi tiết bài pending cần kiểm duyệt", html);
+    }
+
+    // 7. GET /Admin/Articles/Details/{id} id không tồn tại -> 404
+    [Fact]
+    public async Task Get_Details_NonExistentId_Returns404()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("/Admin/Articles/Details/99999");
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+    }
+
+    // 8. POST Approve thiếu anti-forgery -> 400
     [Fact]
     public async Task Post_Approve_MissingAntiforgery_Returns400()
     {
         using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
-        var articleId = await SeedPendingArticleAsync(factory, "Bài viết kiểm tra CSRF");
+        var articleId = await SeedArticleAsync(factory, "Bài viết kiểm tra CSRF Approve");
 
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var response = await client.PostAsync($"/Admin/Articles/Approve/{articleId}", new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>()));
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Approve/{articleId}",
+            new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>()));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
+    // 9. POST Approve hợp lệ -> 302, Status = approved, bài hiện ở /bai-viet và /bai-viet/{slug}
     [Fact]
-    public async Task Post_Approve_PublishesArticleImmediatelyToPublicListAndDetails()
+    public async Task Post_Approve_ValidRequest_Redirects302_AndPublishesImmediately()
     {
         using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
-        var articleId = await SeedPendingArticleAsync(factory, "Bài viết chờ duyệt để công khai", "bai-viet-cho-duyet-de-cong-khai");
+        var articleId = await SeedArticleAsync(factory, "Bài viết chờ duyệt để công khai", "bai-viet-cho-duyet-de-cong-khai");
 
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-
-        // Before approve: 404 on public details
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bai-viet/bai-viet-cho-duyet-de-cong-khai")).StatusCode);
 
-        // Admin index shows pending article
-        var indexResp = await client.GetAsync("/Admin/Articles");
-        Assert.Equal(HttpStatusCode.OK, indexResp.StatusCode);
-        var indexHtml = await indexResp.Content.ReadAsStringAsync();
-        Assert.Contains("Bài viết chờ duyệt để công khai", WebUtility.HtmlDecode(indexHtml));
+        var indexHtml = await (await client.GetAsync("/Admin/Articles")).Content.ReadAsStringAsync();
         var token = ExtractAntiforgeryToken(indexHtml);
 
         var approveResp = await client.PostAsync(
@@ -84,42 +165,171 @@ public class AdminArticlesControllerTests
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
         Assert.Equal(HttpStatusCode.Redirect, approveResp.StatusCode);
 
-        // After approve: immediately visible on /bai-viet/{slug} and /bai-viet
-        var publicDetail = await client.GetAsync("/bai-viet/bai-viet-cho-duyet-de-cong-khai");
-        Assert.Equal(HttpStatusCode.OK, publicDetail.StatusCode);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(ArticleStatuses.Approved, (await db.Articles.SingleAsync(a => a.Id == articleId)).Status);
+        }
 
+        Assert.Equal(HttpStatusCode.OK, (await client.GetAsync("/bai-viet/bai-viet-cho-duyet-de-cong-khai")).StatusCode);
         var publicListHtml = WebUtility.HtmlDecode(await (await client.GetAsync("/bai-viet")).Content.ReadAsStringAsync());
         Assert.Contains("Bài viết chờ duyệt để công khai", publicListHtml);
     }
 
+    // 10. POST Reject hợp lệ -> 302, Status = rejected, bài không hiện ở /bai-viet
     [Fact]
-    public async Task Post_Reject_MarksArticleRejectedAndKeepsHiddenFromPublic()
+    public async Task Post_Reject_ValidRequest_Redirects302_AndKeepsHiddenFromPublic()
     {
         using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
-        var articleId = await SeedPendingArticleAsync(factory, "Bài viết sẽ bị từ chối", "bai-viet-se-bi-tu-choi");
+        var articleId = await SeedArticleAsync(factory, "Bài viết sẽ bị từ chối", "bai-viet-se-bi-tu-choi");
 
         var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
-        var detailResp = await client.GetAsync($"/Admin/Articles/Details/{articleId}");
-        Assert.Equal(HttpStatusCode.OK, detailResp.StatusCode);
-        var token = ExtractAntiforgeryToken(await detailResp.Content.ReadAsStringAsync());
+        var detailHtml = await (await client.GetAsync($"/Admin/Articles/Details/{articleId}")).Content.ReadAsStringAsync();
+        var token = ExtractAntiforgeryToken(detailHtml);
 
         var rejectResp = await client.PostAsync(
             $"/Admin/Articles/Reject/{articleId}",
             new FormUrlEncodedContent(new Dictionary<string, string> { ["__RequestVerificationToken"] = token }));
         Assert.Equal(HttpStatusCode.Redirect, rejectResp.StatusCode);
 
-        using var scope = factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var article = await db.Articles.SingleAsync(a => a.Id == articleId);
-        Assert.Equal(ArticleStatuses.Rejected, article.Status);
+        using (var scope = factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            Assert.Equal(ArticleStatuses.Rejected, (await db.Articles.SingleAsync(a => a.Id == articleId)).Status);
+        }
 
         Assert.Equal(HttpStatusCode.NotFound, (await client.GetAsync("/bai-viet/bai-viet-se-bi-tu-choi")).StatusCode);
+        var publicListHtml = WebUtility.HtmlDecode(await (await client.GetAsync("/bai-viet")).Content.ReadAsStringAsync());
+        Assert.DoesNotContain("Bài viết sẽ bị từ chối", publicListHtml);
     }
 
-    private static async Task<int> SeedPendingArticleAsync(
+    // 11. GET /Admin/Articles/Approve/{id} (GET thay vì POST) -> 405
+    [Fact]
+    public async Task Get_Approve_InsteadOfPost_Returns405MethodNotAllowed()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        var articleId = await SeedArticleAsync(factory, "Bài viết không thể duyệt bằng GET");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.GetAsync($"/Admin/Articles/Approve/{articleId}");
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    // 12. Dashboard & menu badge hiển thị đúng số bài pending từ bảng Articles
+    [Fact]
+    public async Task Get_AdminDashboard_ShowsCorrectPendingArticleCountBadge()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        await SeedArticleAsync(factory, "Bài pending 1");
+        await SeedArticleAsync(factory, "Bài pending 2");
+        await SeedArticleAsync(factory, "Bài approved 1", status: ArticleStatuses.Approved);
+
+        var client = factory.CreateClient();
+        var response = await client.GetAsync("/Admin");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var html = WebUtility.HtmlDecode(await response.Content.ReadAsStringAsync());
+        Assert.Contains("Mở trang duyệt bài (2)", html);
+    }
+
+    // 13. Chưa đăng nhập POST /Admin/Articles/Approve/{id} -> 302 tới Login
+    [Fact]
+    public async Task Post_Approve_Unauthenticated_Redirects302ToLogin()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: null);
+        var articleId = await SeedArticleAsync(factory, "Bài viết không thể duyệt khi chưa đăng nhập");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Approve/{articleId}",
+            new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>()));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Account/Login", response.Headers.Location?.OriginalString ?? string.Empty);
+    }
+
+    // 14. Chưa đăng nhập POST /Admin/Articles/Reject/{id} -> 302 tới Login
+    [Fact]
+    public async Task Post_Reject_Unauthenticated_Redirects302ToLogin()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: null);
+        var articleId = await SeedArticleAsync(factory, "Bài viết không thể từ chối khi chưa đăng nhập");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Reject/{articleId}",
+            new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>()));
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Account/Login", response.Headers.Location?.OriginalString ?? string.Empty);
+    }
+
+    // 15. POST Reject thiếu anti-forgery -> 400
+    [Fact]
+    public async Task Post_Reject_MissingAntiforgery_Returns400()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        var articleId = await SeedArticleAsync(factory, "Bài viết kiểm tra CSRF Reject");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.PostAsync(
+            $"/Admin/Articles/Reject/{articleId}",
+            new FormUrlEncodedContent(Array.Empty<KeyValuePair<string, string>>()));
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+    }
+
+    // 16. GET /Admin/Articles/Reject/{id} (GET thay vì POST) -> 405
+    [Fact]
+    public async Task Get_Reject_InsteadOfPost_Returns405MethodNotAllowed()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        var articleId = await SeedArticleAsync(factory, "Bài viết không thể từ chối bằng GET");
+
+        var client = factory.CreateClient(new WebApplicationFactoryClientOptions { AllowAutoRedirect = false });
+        var response = await client.GetAsync($"/Admin/Articles/Reject/{articleId}");
+
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
+    }
+
+    // 17. GET /Admin/Articles?status=approved lọc đúng bài đã duyệt
+    [Fact]
+    public async Task Get_AdminArticles_FilterByApprovedStatus_ReturnsOnlyApproved()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        await SeedArticleAsync(factory, "Bài chờ duyệt trong admin", status: ArticleStatuses.Pending);
+        await SeedArticleAsync(factory, "Bài đã duyệt trong admin", status: ArticleStatuses.Approved);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync("/Admin/Articles?status=approved")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Bài đã duyệt trong admin", html);
+        Assert.DoesNotContain("Bài chờ duyệt trong admin", html);
+    }
+
+    // 18. GET /Admin/Articles?status=all hiển thị tất cả trạng thái
+    [Fact]
+    public async Task Get_AdminArticles_FilterByAllStatus_ReturnsAllStatuses()
+    {
+        using var factory = new AdminArticlesTestFactory(authenticatedRole: "Admin");
+        await SeedArticleAsync(factory, "Bài pending tổng hợp", status: ArticleStatuses.Pending);
+        await SeedArticleAsync(factory, "Bài approved tổng hợp", status: ArticleStatuses.Approved);
+        await SeedArticleAsync(factory, "Bài rejected tổng hợp", status: ArticleStatuses.Rejected);
+
+        var client = factory.CreateClient();
+        var html = WebUtility.HtmlDecode(await (await client.GetAsync("/Admin/Articles?status=all")).Content.ReadAsStringAsync());
+
+        Assert.Contains("Bài pending tổng hợp", html);
+        Assert.Contains("Bài approved tổng hợp", html);
+        Assert.Contains("Bài rejected tổng hợp", html);
+    }
+
+    private static async Task<int> SeedArticleAsync(
         AdminArticlesTestFactory factory,
         string title,
-        string? slug = null)
+        string? slug = null,
+        string status = ArticleStatuses.Pending)
     {
         using var scope = factory.Services.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -130,7 +340,7 @@ public class AdminArticlesControllerTests
             Content = "Nội dung bài viết kiểm duyệt có đầy đủ hơn năm mươi ký tự hợp lệ cho kiểm thử tích hợp.",
             Region = RegionLabels.NhaTrangKey,
             AuthorName = "Khách Du Lịch",
-            Status = ArticleStatuses.Pending,
+            Status = status,
             CreatedAt = DateTime.UtcNow
         };
         db.Articles.Add(article);
