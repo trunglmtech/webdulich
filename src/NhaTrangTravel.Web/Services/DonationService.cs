@@ -9,12 +9,12 @@ namespace NhaTrangTravel.Web.Services;
 
 /// <summary>
 /// Cài đặt <see cref="IDonationService"/> dùng <see cref="IMemoryCache"/> (khóa <c>donation:pending</c>, TTL 24 giờ)
-/// để giữ nguyên thiết kế CSDL đúng 3 bảng (<c>Users</c>, <c>Categories</c>, <c>Places</c>).
+/// để đẩy bài viết cộng đồng (<c>Articles</c>) lên trang đầu mà không cần bảng lịch sử giao dịch riêng.
 /// <para>
 /// Giới hạn có chủ đích (đánh đổi CLO2):
 /// (1) Danh sách yêu cầu chờ bị xóa khi ứng dụng khởi động lại hoặc recycle app pool;
 /// (2) Không chạy nhiều instance (scale-out) vì <see cref="IMemoryCache"/> nằm cục bộ trong bộ nhớ tiến trình;
-/// (3) Không có bảng lịch sử giao dịch — chỉ lưu tổng tích lũy <c>Places.DonationTotal</c> và hạn <c>Places.BoostUntil</c>.
+/// (3) Không có bảng lịch sử giao dịch — chỉ lưu tổng tích lũy <c>Articles.DonationTotal</c> và hạn <c>Articles.BoostUntil</c>.
 /// </para>
 /// </summary>
 public sealed class DonationService : IDonationService
@@ -55,7 +55,7 @@ public sealed class DonationService : IDonationService
     }
 
     public async Task<DonationRequest> CreatePendingRequestAsync(
-        int placeId,
+        int articleId,
         int amountVnd,
         string? donorName,
         CancellationToken ct = default)
@@ -70,21 +70,17 @@ public sealed class DonationService : IDonationService
                 nameof(donorName));
         }
 
-        // Chỉ cho phép donate bài review của du khách đã duyệt và đang xuất bản công khai.
-        var place = await _db.Places
+        // Chỉ cho phép donate bài viết cộng đồng đã được duyệt (Status = 'approved').
+        var article = await _db.Articles
             .AsNoTracking()
-            .Where(p =>
-                p.Id == placeId &&
-                p.OwnerType == OwnerTypes.Tourist &&
-                p.ApprovalStatus == ApprovalStatuses.Approved &&
-                p.IsPublished)
-            .Select(p => new { p.Id, p.Name, p.Slug })
+            .Where(a => a.Id == articleId && a.Status == ArticleStatuses.Approved)
+            .Select(a => new { a.Id, a.Title, a.Slug })
             .FirstOrDefaultAsync(ct);
 
-        if (place is null)
+        if (article is null)
         {
             throw new InvalidOperationException(
-                "Chỉ hỗ trợ ủng hộ các bài đánh giá của du khách đã được duyệt và đang hiển thị công khai.");
+                "Chỉ hỗ trợ ủng hộ các bài viết cộng đồng đã được duyệt và đang hiển thị công khai.");
         }
 
         var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
@@ -92,9 +88,9 @@ public sealed class DonationService : IDonationService
         var request = new DonationRequest
         {
             Id = requestId,
-            PlaceId = place.Id,
-            PlaceName = place.Name,
-            PlaceSlug = place.Slug,
+            ArticleId = article.Id,
+            ArticleTitle = article.Title,
+            ArticleSlug = article.Slug,
             AmountVnd = amountVnd,
             Days = days,
             DonorName = normalizedDonorName,
@@ -111,10 +107,10 @@ public sealed class DonationService : IDonationService
         }
 
         _logger.LogInformation(
-            "Created pending donation request {RequestId} (Ref={ReferenceCode}) for PlaceId={PlaceId}: Amount={AmountVnd} VND, Days={Days}.",
+            "Created pending donation request {RequestId} (Ref={ReferenceCode}) for ArticleId={ArticleId}: Amount={AmountVnd} VND, Days={Days}.",
             request.Id,
             request.ReferenceCode,
-            request.PlaceId,
+            request.ArticleId,
             request.AmountVnd,
             request.Days);
 
@@ -147,13 +143,13 @@ public sealed class DonationService : IDonationService
     }
 
     public Task<DonationRequest?> GetPendingByReferenceAsync(
-        int placeId,
+        int articleId,
         string referenceCode,
         CancellationToken ct = default)
     {
         ct.ThrowIfCancellationRequested();
 
-        if (placeId <= 0 || string.IsNullOrWhiteSpace(referenceCode))
+        if (articleId <= 0 || string.IsNullOrWhiteSpace(referenceCode))
         {
             return Task.FromResult<DonationRequest?>(null);
         }
@@ -171,7 +167,7 @@ public sealed class DonationService : IDonationService
             }
 
             var match = pending.Values.FirstOrDefault(r =>
-                r.PlaceId == placeId &&
+                r.ArticleId == articleId &&
                 string.Equals(r.ReferenceCode, trimmedRef, StringComparison.OrdinalIgnoreCase));
 
             return Task.FromResult(match);
@@ -218,7 +214,7 @@ public sealed class DonationService : IDonationService
             SavePendingDictionaryUnsafe(pending);
         }
 
-        // Bước 2 (NGUYÊN TỬ): Cộng tiền và gia hạn BoostUntil trong MỘT câu UPDATE tham số hóa duy nhất.
+        // Bước 2 (NGUYÊN TỬ): Cộng tiền và gia hạn BoostUntil trong MỘT câu UPDATE tham số hóa duy nhất trên Articles.
         decimal amount = request.AmountVnd;
         int days = request.Days;
         int affected;
@@ -226,35 +222,35 @@ public sealed class DonationService : IDonationService
         if (_db.Database.IsRelational())
         {
             affected = await _db.Database.ExecuteSqlInterpolatedAsync($"""
-                UPDATE dbo.Places
+                UPDATE dbo.Articles
                 SET DonationTotal = DonationTotal + {amount},
                     BoostUntil = DATEADD(day, {days},
                         CASE WHEN BoostUntil IS NULL OR BoostUntil < SYSUTCDATETIME()
                              THEN SYSUTCDATETIME()
                              ELSE BoostUntil END),
                     UpdatedAt = SYSUTCDATETIME()
-                WHERE Id = {request.PlaceId} AND OwnerType = {OwnerTypes.Tourist}
+                WHERE Id = {request.ArticleId} AND Status = {ArticleStatuses.Approved}
                 """, ct);
         }
         else
         {
             // Fallback cho EF Core InMemory trong môi trường test (InMemory không hỗ trợ ExecuteSql/ExecuteUpdate).
-            var place = await _db.Places
-                .FirstOrDefaultAsync(p => p.Id == request.PlaceId && p.OwnerType == OwnerTypes.Tourist, ct);
+            var article = await _db.Articles
+                .FirstOrDefaultAsync(a => a.Id == request.ArticleId && a.Status == ArticleStatuses.Approved, ct);
 
-            if (place is null)
+            if (article is null)
             {
                 affected = 0;
             }
             else
             {
-                var boostBase = place.BoostUntil is null || place.BoostUntil.Value < nowUtc
+                var boostBase = article.BoostUntil is null || article.BoostUntil.Value < nowUtc
                     ? nowUtc
-                    : place.BoostUntil.Value;
+                    : article.BoostUntil.Value;
 
-                place.DonationTotal += amount;
-                place.BoostUntil = boostBase.AddDays(days);
-                place.UpdatedAt = nowUtc;
+                article.DonationTotal += amount;
+                article.BoostUntil = boostBase.AddDays(days);
+                article.UpdatedAt = nowUtc;
                 await _db.SaveChangesAsync(ct);
                 affected = 1;
             }
@@ -263,17 +259,17 @@ public sealed class DonationService : IDonationService
         if (affected <= 0)
         {
             _logger.LogWarning(
-                "Donation confirmation skipped because PlaceId={PlaceId} no longer exists or is ineligible (RequestId={RequestId}, Admin={AdminName}).",
-                request.PlaceId,
+                "Donation confirmation skipped because ArticleId={ArticleId} no longer exists or is ineligible (RequestId={RequestId}, Admin={AdminName}).",
+                request.ArticleId,
                 request.Id,
                 normalizedAdmin);
             return false;
         }
 
         _logger.LogInformation(
-            "Confirmed donation RequestId={RequestId}, PlaceId={PlaceId}, Amount={AmountVnd} VND, Days={Days}, Admin={AdminName}.",
+            "Confirmed donation RequestId={RequestId}, ArticleId={ArticleId}, Amount={AmountVnd} VND, Days={Days}, Admin={AdminName}.",
             request.Id,
-            request.PlaceId,
+            request.ArticleId,
             request.AmountVnd,
             request.Days,
             normalizedAdmin);
@@ -307,9 +303,9 @@ public sealed class DonationService : IDonationService
         }
 
         _logger.LogInformation(
-            "Dismissed donation RequestId={RequestId}, PlaceId={PlaceId}, Amount={AmountVnd} VND, Days={Days}, Admin={AdminName}.",
+            "Dismissed donation RequestId={RequestId}, ArticleId={ArticleId}, Amount={AmountVnd} VND, Days={Days}, Admin={AdminName}.",
             removed.Id,
-            removed.PlaceId,
+            removed.ArticleId,
             removed.AmountVnd,
             removed.Days,
             normalizedAdmin);

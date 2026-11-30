@@ -65,8 +65,7 @@ public sealed class PlaceService : IPlaceService
             return new PagedResult<Place>(Array.Empty<Place>(), totalCount, page, pageSize);
         }
 
-        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-        var items = await ApplyPriorityOrdering(placesQuery, nowUtc)
+        var items = await ApplyPriorityOrdering(placesQuery)
             .Skip((int)skip)
             .Take(pageSize)
             .ToListAsync(ct);
@@ -87,13 +86,11 @@ public sealed class PlaceService : IPlaceService
             return Array.Empty<Place>();
         }
 
-        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
-
-        // Lấy cả bài đang HOT (BoostUntil > nowUtc, kể cả khi IsFeatured = false) lẫn bài nổi bật (IsFeatured = true).
+        // Địa điểm không còn cơ chế boost (đã chuyển sang Articles); chỉ lấy địa điểm nổi bật (IsFeatured = true).
         var homeQuery = PublicPlaces()
-            .Where(p => p.IsFeatured || (p.BoostUntil != null && p.BoostUntil > nowUtc));
+            .Where(p => p.IsFeatured);
 
-        return await ApplyPriorityOrdering(homeQuery, nowUtc)
+        return await ApplyPriorityOrdering(homeQuery)
             .Take(limit)
             .ToListAsync(ct);
     }
@@ -116,11 +113,10 @@ public sealed class PlaceService : IPlaceService
             return Array.Empty<Place>();
         }
 
-        var nowUtc = _timeProvider.GetUtcNow().UtcDateTime;
         var relatedQuery = PublicPlaces()
             .Where(p => p.CategoryId == categoryId.Value && p.Id != placeId);
 
-        return await ApplyPriorityOrdering(relatedQuery, nowUtc)
+        return await ApplyPriorityOrdering(relatedQuery)
             .Take(limit)
             .ToListAsync(ct);
     }
@@ -207,14 +203,10 @@ public sealed class PlaceService : IPlaceService
             .Include(p => p.Category)
             .Where(p => p.IsPublished && p.ApprovalStatus == ApprovalStatuses.Approved);
 
-    private static IOrderedQueryable<Place> ApplyPriorityOrdering(IQueryable<Place> query, DateTime nowUtc)
+    private static IOrderedQueryable<Place> ApplyPriorityOrdering(IQueryable<Place> query)
     {
-        // Tránh bẫy NULL / hết hạn của LINQ & SQL: KHÔNG dùng OrderByDescending(p => p.BoostUntil)
-        // vì giá trị NULL hoặc mốc BoostUntil <= nowUtc sẽ bị xếp sai ưu tiên so với bài không boost.
-        // Biểu thức boolean (BoostUntil != null && BoostUntil > nowUtc) đảm bảo chỉ bài đang còn hạn HOT mới đứng đầu.
         return query
-            .OrderByDescending(p => p.BoostUntil != null && p.BoostUntil > nowUtc)
-            .ThenByDescending(p => p.IsFeatured)
+            .OrderByDescending(p => p.IsFeatured)
             .ThenByDescending(p => p.CreatedAt)
             .ThenByDescending(p => p.Id);
     }

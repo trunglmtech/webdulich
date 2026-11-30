@@ -46,8 +46,8 @@ public static class PlaceViewModelFactory
             AverageRating = ratingSummary?.Average,
             ReviewCount = ratingSummary?.Count ?? 0,
             ViewCount = place.ViewCount,
-            IsHot = IsBoostActive(place.BoostUntil, currentUtc),
-            BoostUntil = place.BoostUntil
+            IsHot = false,
+            BoostUntil = null
         };
     }
 
@@ -138,14 +138,12 @@ public static class PlaceViewModelFactory
             Rating = place.Rating,
             OwnerType = place.OwnerType,
             AuthorName = place.AuthorName,
-            IsHot = IsBoostActive(place.BoostUntil, currentUtc),
-            BoostUntil = place.BoostUntil,
+            IsHot = false,
+            BoostUntil = null,
             CreatedAt = place.CreatedAt,
             Related = ToCards(related, currentUtc, relatedRatingSummaries),
-            DonationTotal = place.DonationTotal,
-            CanDonate = string.Equals(place.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase)
-                && place.IsPublished
-                && string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase),
+            DonationTotal = 0m,
+            CanDonate = false,
             Reviews = reviews ?? Array.Empty<PlaceReviewItem>(),
             AverageRating = ratingSummary?.Average,
             ReviewCount = ratingSummary?.Count ?? 0,

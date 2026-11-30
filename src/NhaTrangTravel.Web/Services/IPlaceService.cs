@@ -10,7 +10,7 @@ public interface IPlaceService
 {
     /// <summary>
     /// Lấy danh sách địa điểm công khai có phân trang, tìm kiếm, lọc danh mục và khu vực,
-    /// sắp xếp ưu tiên bài đang HOT (<c>BoostUntil &gt; nowUtc</c>), nổi bật, mới nhất.
+    /// sắp xếp ưu tiên địa điểm nổi bật, mới nhất.
     /// Nếu <see cref="PlaceQuery.Region"/> không hợp lệ thì bỏ qua bộ lọc khu vực và trả về tất cả khu vực.
     /// </summary>
     Task<PagedResult<Place>> GetPagedAsync(PlaceQuery query, CancellationToken ct = default);
@@ -22,7 +22,7 @@ public interface IPlaceService
     Task<Place?> GetPublishedByIdAsync(int id, CancellationToken ct = default);
 
     /// <summary>
-    /// Lấy danh sách địa điểm nổi bật cho Trang chủ, bao gồm cả bài đang được đẩy HOT (<c>BoostUntil &gt; nowUtc</c>)
+    /// Lấy danh sách địa điểm nổi bật (<c>IsFeatured = true</c>) cho Trang chủ.
     /// lẫn bài đánh dấu nổi bật (<c>IsFeatured</c>), sắp xếp theo thứ tự ưu tiên HOT trước.
     /// </summary>
     Task<IReadOnlyList<Place>> GetFeaturedForHomeAsync(int limit, CancellationToken ct = default);

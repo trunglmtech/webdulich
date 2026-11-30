@@ -1,18 +1,18 @@
 namespace NhaTrangTravel.Web.Models;
 
 /// <summary>
-/// Yêu cầu ủng hộ đang chờ Admin xác nhận, lưu tạm trong <c>IMemoryCache</c> (TTL 24 giờ).
-/// Không tạo bảng CSDL mới để bảo toàn thiết kế đúng 3 bảng (<c>Users</c>, <c>Categories</c>, <c>Places</c>).
+/// Yêu cầu ủng hộ bài viết cộng đồng đang chờ Admin xác nhận, lưu tạm trong <c>IMemoryCache</c> (TTL 24 giờ).
+/// Không tạo bảng giao dịch mới; chỉ lưu tổng tích lũy <c>Articles.DonationTotal</c> và hạn <c>Articles.BoostUntil</c>.
 /// </summary>
 public sealed class DonationRequest
 {
     public Guid Id { get; init; }
 
-    public int PlaceId { get; init; }
+    public int ArticleId { get; init; }
 
-    public string PlaceName { get; init; } = string.Empty;
+    public string ArticleTitle { get; init; } = string.Empty;
 
-    public string PlaceSlug { get; init; } = string.Empty;
+    public string ArticleSlug { get; init; } = string.Empty;
 
     public int AmountVnd { get; init; }
 
