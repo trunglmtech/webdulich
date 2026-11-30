@@ -20,6 +20,7 @@ builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseSqlServer(builder.Configuration.GetConnectionString("DefaultConnection")));
 
 builder.Services.AddMemoryCache();
+builder.Services.AddHttpContextAccessor();
 
 builder.Services.AddScoped<IPasswordHashService, BcryptPasswordHashService>();
 builder.Services.AddSingleton<ILoginThrottle, LoginThrottle>();
