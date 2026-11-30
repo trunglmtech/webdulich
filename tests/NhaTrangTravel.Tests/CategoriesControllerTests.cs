@@ -280,4 +280,36 @@ public class CategoriesControllerTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         Assert.Null(await db.Categories.FindAsync(emptyCategoryId));
     }
+
+    [Fact]
+    public async Task PostCreateAndDelete_RegularUser_ReturnsForbidden403()
+    {
+        await using var factory = new CategoriesTestFactory();
+        var (_, emptyCategoryId) = await factory.SeedDataAsync();
+        using var client = await CreateAuthenticatedClientAsync(factory, DbSeeder.UserUsername, DbSeeder.UserPassword);
+
+        // Role=User bị chặn ở bước [Authorize(Roles = "Admin")] trước cả antiforgery/action.
+        using var createForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = "Danh mục trái phép",
+            ["DisplayOrder"] = "99"
+        });
+        var createRes = await client.PostAsync("/Admin/Categories/Create", createForm);
+        Assert.Equal(HttpStatusCode.Redirect, createRes.StatusCode);
+        Assert.Contains("/Account/AccessDenied", createRes.Headers.Location?.ToString() ?? string.Empty);
+        var createDenied = await client.GetAsync(createRes.Headers.Location);
+        Assert.Equal(HttpStatusCode.Forbidden, createDenied.StatusCode);
+
+        using var deleteForm = new FormUrlEncodedContent(new Dictionary<string, string>());
+        var deleteRes = await client.PostAsync($"/Admin/Categories/Delete/{emptyCategoryId}", deleteForm);
+        Assert.Equal(HttpStatusCode.Redirect, deleteRes.StatusCode);
+        Assert.Contains("/Account/AccessDenied", deleteRes.Headers.Location?.ToString() ?? string.Empty);
+        var deleteDenied = await client.GetAsync(deleteRes.Headers.Location);
+        Assert.Equal(HttpStatusCode.Forbidden, deleteDenied.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        Assert.NotNull(await db.Categories.FindAsync(emptyCategoryId));
+        Assert.False(await db.Categories.AnyAsync(c => c.Name == "Danh mục trái phép"));
+    }
 }
