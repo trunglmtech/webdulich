@@ -280,4 +280,37 @@ public class AdminPlacesControllerTests
         Assert.Equal(OwnerTypes.Admin, created.OwnerType);
         Assert.Equal(ApprovalStatuses.Approved, created.ApprovalStatus);
     }
+
+    [Fact]
+    public async Task PostEdit_RegularUser_ReturnsForbidden403()
+    {
+        await using var factory = new AdminPlacesTestFactory();
+        var (categoryId, placeId) = await factory.SeedDataAsync();
+        using var client = await CreateAuthenticatedClientAsync(factory, DbSeeder.UserUsername, DbSeeder.UserPassword);
+
+        using var editForm = new FormUrlEncodedContent(new Dictionary<string, string>
+        {
+            ["Name"] = "Tên bị sửa trái phép",
+            ["CategoryId"] = categoryId.ToString(),
+            ["Region"] = RegionLabels.NhaTrangKey,
+            ["Summary"] = "Tóm tắt bị sửa trái phép bởi tài khoản thường.",
+            ["Description"] = "Nội dung mô tả chi tiết bị gửi trái phép từ tài khoản không phải quản trị viên.",
+            ["Address"] = "Nha Trang, Khánh Hòa",
+            ["IsPublished"] = "true"
+        });
+
+        var response = await client.PostAsync($"/Admin/Places/Edit/{placeId}", editForm);
+
+        Assert.Equal(HttpStatusCode.Redirect, response.StatusCode);
+        Assert.Contains("/Account/AccessDenied", response.Headers.Location?.ToString() ?? string.Empty);
+
+        var denied = await client.GetAsync(response.Headers.Location);
+        Assert.Equal(HttpStatusCode.Forbidden, denied.StatusCode);
+
+        using var scope = factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var unchanged = await db.Places.FindAsync(placeId);
+        Assert.NotNull(unchanged);
+        Assert.Equal("Tháp Bà Ponagar", unchanged.Name);
+    }
 }
