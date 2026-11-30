@@ -77,6 +77,25 @@ public sealed partial class VietnameseSlugService : ISlugService
             .Select(p => p.Slug)
             .ToListAsync(ct);
 
+        return ResolveUniqueSlug(baseSlug, existingSlugs);
+    }
+
+    public async Task<string> GenerateUniqueArticleSlugAsync(string title, CancellationToken ct = default)
+    {
+        var baseSlug = Slugify(title);
+        var prefix = baseSlug + "-";
+
+        var existingSlugs = await _db.Articles
+            .AsNoTracking()
+            .Where(a => a.Slug == baseSlug || a.Slug.StartsWith(prefix))
+            .Select(a => a.Slug)
+            .ToListAsync(ct);
+
+        return ResolveUniqueSlug(baseSlug, existingSlugs);
+    }
+
+    private static string ResolveUniqueSlug(string baseSlug, List<string> existingSlugs)
+    {
         if (existingSlugs.Count == 0)
         {
             return baseSlug;
