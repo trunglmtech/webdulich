@@ -1,3 +1,5 @@
+@using System.Globalization
+@using System.Security.Claims
 @using NhaTrangTravel.Web.Models
 @model PlaceDetailViewModel
 @{
@@ -5,6 +7,20 @@
     var isTouristPost = string.Equals(Model.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase);
     var paragraphs = (Model.Description ?? string.Empty)
         .Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    var isAuthenticated = User.Identity?.IsAuthenticated == true;
+    int? currentUserId = int.TryParse(User.FindFirstValue(ClaimTypes.NameIdentifier), out var parsedUserId) && parsedUserId > 0
+        ? parsedUserId
+        : null;
+    var selectedRating = Model.MyReview?.Rating ?? 5;
+    var reviewSuccess = TempData["ReviewSuccess"] as string;
+    var reviewError = TempData["ReviewError"] as string;
+    var returnUrl = Url.Action("Details", "Places", new { id = Model.Id });
+    var avgDisplay = Model.AverageRating.HasValue
+        ? Model.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture)
+        : null;
+    var roundedAvgStars = Model.AverageRating.HasValue
+        ? (int)Math.Round(Model.AverageRating.Value, MidpointRounding.AwayFromZero)
+        : 0;
 }
 
 <nav aria-label="Đường dẫn điều hướng" class="place-breadcrumb mb-3">
@@ -171,29 +187,220 @@
                 </section>
             </div>
 
-            <!-- Khu vực mời du khách gửi đánh giá -->
-            <section class="place-detail-card mb-4" aria-labelledby="tourist-reviews-heading">
-                <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-3">
+            <!-- Khối Đánh giá từ du khách -->
+            <section id="reviews" class="place-detail-card mb-4 review-section" aria-labelledby="tourist-reviews-heading">
+                <div class="d-flex flex-wrap align-items-start justify-content-between gap-3 mb-4">
                     <div>
                         <h2 id="tourist-reviews-heading" class="h4 fw-bold mb-1">Đánh giá từ du khách</h2>
-                        <p class="text-muted-token mb-0">
-                            Bạn đã từng ghé thăm <strong>@Model.Name</strong>? Hãy chia sẻ trải nghiệm thực tế cho cộng đồng du lịch Nha Trang.
+                        @if (Model.ReviewCount > 0 && avgDisplay is not null)
+                        {
+                            <div class="review-summary-row" aria-label="Điểm trung bình @avgDisplay trên 5 sao từ @Model.ReviewCount đánh giá">
+                                <div class="place-rating-stars" aria-hidden="true">
+                                    @for (var star = 1; star <= 5; star++)
+                                    {
+                                        var filled = star <= roundedAvgStars;
+                                        <svg class="ui-icon ui-icon-sm @(filled ? "star-filled" : "star-empty")"
+                                             viewBox="0 0 24 24"
+                                             fill="@(filled ? "currentColor" : "none")"
+                                             stroke="currentColor"
+                                             stroke-width="1.8"
+                                             stroke-linecap="round"
+                                             stroke-linejoin="round"
+                                             aria-hidden="true">
+                                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                        </svg>
+                                    }
+                                </div>
+                                <span class="review-summary-score">@avgDisplay/5</span>
+                                <span class="text-muted-token" aria-hidden="true">&middot;</span>
+                                <span class="text-muted-token">@Model.ReviewCount đánh giá</span>
+                            </div>
+                        }
+                        else
+                        {
+                            <p class="text-muted-token mb-0">
+                                Chưa có đánh giá nào cho <strong>@Model.Name</strong>.
+                            </p>
+                        }
+                    </div>
+                </div>
+
+                @if (!string.IsNullOrWhiteSpace(reviewSuccess))
+                {
+                    <div class="review-alert review-alert-success mb-3" role="status" aria-live="polite">
+                        @reviewSuccess
+                    </div>
+                }
+
+                @if (!string.IsNullOrWhiteSpace(reviewError))
+                {
+                    <div class="review-alert review-alert-error mb-3" role="alert" aria-live="assertive">
+                        @reviewError
+                    </div>
+                }
+
+                @if (isAuthenticated)
+                {
+                    <form asp-area=""
+                          asp-controller="Reviews"
+                          asp-action="Submit"
+                          asp-route-placeId="@Model.Id"
+                          method="post"
+                          class="review-form mb-4">
+                        @Html.AntiForgeryToken()
+
+                        <fieldset class="review-rating-fieldset mb-3">
+                            <legend class="form-label fw-semibold mb-2">
+                                @(Model.MyReview is not null ? "Cập nhật đánh giá của bạn" : "Chọn số sao đánh giá")
+                            </legend>
+                            <div class="review-star-picker">
+                                @for (var star = 1; star <= 5; star++)
+                                {
+                                    var inputId = $"review-rating-{star}";
+                                    <label class="review-star-option" for="@inputId">
+                                        <input type="radio"
+                                               id="@inputId"
+                                               name="Rating"
+                                               value="@star"
+                                               checked="@(selectedRating == star)"
+                                               required />
+                                        <span class="review-star-chip">
+                                            <svg class="ui-icon ui-icon-sm star-filled"
+                                                 viewBox="0 0 24 24"
+                                                 fill="currentColor"
+                                                 stroke="currentColor"
+                                                 stroke-width="1.6"
+                                                 stroke-linecap="round"
+                                                 stroke-linejoin="round"
+                                                 aria-hidden="true">
+                                                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                            </svg>
+                                            <span>@star sao</span>
+                                        </span>
+                                    </label>
+                                }
+                            </div>
+                        </fieldset>
+
+                        <div class="mb-3">
+                            <label for="review-comment" class="form-label fw-semibold">
+                                Nhận xét của bạn <span class="text-muted-token fw-normal">(không bắt buộc, tối đa 1000 ký tự)</span>
+                            </label>
+                            <textarea id="review-comment"
+                                      name="Comment"
+                                      rows="3"
+                                      maxlength="1000"
+                                      class="form-control"
+                                      placeholder="Chia sẻ trải nghiệm thực tế của bạn tại @Model.Name...">@(Model.MyReview?.Comment)</textarea>
+                        </div>
+
+                        <div class="d-flex flex-wrap align-items-center justify-content-between gap-2">
+                            <span class="small text-muted-token">
+                                Đánh giá hiển thị ngay sau khi gửi. Mỗi tài khoản có 1 đánh giá cho mỗi địa điểm.
+                            </span>
+                            <button type="submit" class="btn btn-accent">
+                                @(Model.MyReview is not null ? "Cập nhật đánh giá" : "Gửi đánh giá")
+                            </button>
+                        </div>
+                    </form>
+                }
+                else
+                {
+                    <div class="review-login-prompt mb-4">
+                        <div>
+                            <h3 class="h6 fw-bold mb-1">Đăng nhập để đánh giá</h3>
+                            <p class="small text-muted-token mb-0">
+                                Hãy đăng nhập tài khoản để chấm điểm và chia sẻ cảm nhận thực tế về <strong>@Model.Name</strong>.
+                            </p>
+                        </div>
+                        <a asp-area=""
+                           asp-controller="Account"
+                           asp-action="Login"
+                           asp-route-returnUrl="@returnUrl"
+                           class="btn btn-accent">
+                            Đăng nhập để đánh giá
+                        </a>
+                    </div>
+                }
+
+                @if (Model.Reviews.Count > 0)
+                {
+                    <ul class="review-list list-unstyled mb-0">
+                        @foreach (var review in Model.Reviews)
+                        {
+                            var isOwn = currentUserId.HasValue && currentUserId.Value == review.UserId;
+                            var timestamp = review.UpdatedAt ?? review.CreatedAt;
+                            var formattedTime = DonateGuideViewModel.FormatVietnamDate(timestamp);
+
+                            <li class="review-item @(isOwn ? "review-item-own" : string.Empty)">
+                                <div class="review-item-header">
+                                    <div>
+                                        <span class="review-author">@review.ReviewerDisplayName</span>
+                                        @if (isOwn)
+                                        {
+                                            <span class="review-own-badge">Đánh giá của bạn</span>
+                                        }
+                                        <div class="review-item-meta">
+                                            <div class="place-rating-stars" aria-label="@review.Rating trên 5 sao">
+                                                @for (var star = 1; star <= 5; star++)
+                                                {
+                                                    var filled = star <= review.Rating;
+                                                    <svg class="ui-icon ui-icon-sm @(filled ? "star-filled" : "star-empty")"
+                                                         viewBox="0 0 24 24"
+                                                         fill="@(filled ? "currentColor" : "none")"
+                                                         stroke="currentColor"
+                                                         stroke-width="1.8"
+                                                         stroke-linecap="round"
+                                                         stroke-linejoin="round"
+                                                         aria-hidden="true">
+                                                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                                                    </svg>
+                                                }
+                                            </div>
+                                            <time class="small text-muted-token" datetime="@timestamp.ToString("O")">
+                                                @(review.UpdatedAt.HasValue ? $"Cập nhật {formattedTime}" : formattedTime)
+                                            </time>
+                                        </div>
+                                    </div>
+
+                                    @if (isOwn)
+                                    {
+                                        <form asp-area=""
+                                              asp-controller="Reviews"
+                                              asp-action="Delete"
+                                              asp-route-placeId="@Model.Id"
+                                              asp-route-reviewId="@review.Id"
+                                              method="post"
+                                              class="review-delete-form">
+                                            @Html.AntiForgeryToken()
+                                            <button type="submit"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    aria-label="Xóa đánh giá của bạn">
+                                                Xóa
+                                            </button>
+                                        </form>
+                                    }
+                                </div>
+
+                                @if (!string.IsNullOrWhiteSpace(review.Comment))
+                                {
+                                    <p class="review-comment mb-0">@review.Comment</p>
+                                }
+                            </li>
+                        }
+                    </ul>
+                }
+                else
+                {
+                    <div class="review-empty-state">
+                        <svg class="ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                        <p class="mb-0">
+                            Chưa có đánh giá nào cho địa điểm này. Hãy là người đầu tiên chia sẻ trải nghiệm của bạn!
                         </p>
                     </div>
-                    <a asp-area=""
-                       asp-controller="Articles"
-                       asp-action="Create"
-                       class="btn btn-accent">
-                        <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="M12 20h9" />
-                            <path d="M16.5 3.5a2.121 2.121 0 1 1 3 3L7 19l-4 1 1-4L16.5 3.5z" />
-                        </svg>
-                        <span>Đăng bài viết chia sẻ</span>
-                    </a>
-                </div>
-                <p class="small text-muted-token mb-0">
-                    Bài viết của bạn sẽ được quản trị viên kiểm duyệt trước khi hiển thị công khai.
-                </p>
+                }
             </section>
         </div>
 

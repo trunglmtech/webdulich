@@ -18,6 +18,10 @@ public sealed class PlaceCardViewModel
 
     public int? Rating { get; init; }
 
+    public double? AverageRating { get; init; }
+
+    public int ReviewCount { get; init; }
+
     public int ViewCount { get; init; }
 
     public bool IsHot { get; init; }

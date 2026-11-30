@@ -1,3 +1,4 @@
+@using System.Globalization
 @model PlaceCardViewModel
 
 <article class="place-card @(Model.IsHot ? "place-card-hot" : string.Empty)">
@@ -70,7 +71,17 @@
 
         <div class="place-card-footer">
             <div class="place-card-stats">
-                @if (Model.Rating.HasValue)
+                @if (Model.ReviewCount > 0 && Model.AverageRating.HasValue)
+                {
+                    var cardAvg = Model.AverageRating.Value.ToString("0.0", CultureInfo.InvariantCulture);
+                    <span class="place-rating-pill" aria-label="Đánh giá trung bình @cardAvg trên 5 sao từ @Model.ReviewCount đánh giá">
+                        <svg class="ui-icon ui-icon-sm star-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2" />
+                        </svg>
+                        <span>@cardAvg (@Model.ReviewCount)</span>
+                    </span>
+                }
+                else if (Model.Rating.HasValue)
                 {
                     <span class="place-rating-pill" aria-label="Đánh giá @Model.Rating trên 5 sao">
                         <svg class="ui-icon ui-icon-sm star-filled" viewBox="0 0 24 24" fill="currentColor" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
