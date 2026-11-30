@@ -1,0 +1,243 @@
+@model AdminDonationListViewModel
+@{
+    ViewData["Title"] = "Xác nhận ủng hộ";
+    var successMessage = TempData["DonationSuccess"] as string;
+    var warningMessage = TempData["DonationWarning"] as string;
+}
+
+<section class="mb-4" aria-labelledby="admin-donation-heading">
+    <div class="aurora-panel">
+        <div class="d-flex flex-wrap align-items-center justify-content-between gap-3">
+            <div>
+                <span class="story-chapter-tag">Đẩy tin nổi bật (HOT)</span>
+                <h1 id="admin-donation-heading" class="h3 fw-bold mb-1">Xác nhận yêu cầu ủng hộ</h1>
+                <p class="mb-0 text-muted-token">
+                    Đối chiếu mã tham chiếu chuyển khoản mô phỏng để xác nhận cộng tiền và gia hạn đẩy bài review lên trang đầu.
+                </p>
+            </div>
+            <div class="moderation-count-pill @(Model.TotalCount > 0 ? "is-pending" : "is-clear")"
+                 role="status"
+                 aria-atomic="true">
+                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                </svg>
+                <span>@Model.TotalCount yêu cầu chờ xác nhận</span>
+            </div>
+        </div>
+    </div>
+</section>
+
+<div class="review-moderation-notice mb-4" role="note" aria-label="Lưu ý giới hạn hàng đợi bộ nhớ">
+    <svg class="ui-icon review-notice-icon flex-shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="10" />
+        <line x1="12" y1="16" x2="12" y2="12" />
+        <line x1="12" y1="8" x2="12.01" y2="8" />
+    </svg>
+    <div class="small">
+        <strong class="d-block text-foreground-token">Lưu ý phạm vi lưu trữ (IMemoryCache &middot; TTL 24 giờ)</strong>
+        <span class="text-muted-token">
+            Hàng đợi yêu cầu chờ được lưu tạm trong bộ nhớ tiến trình (tự hết hạn sau 24 giờ và mất khi khởi động lại ứng dụng). Chỉ tổng tiền <code>DonationTotal</code> và mốc <code>BoostUntil</code> đã xác nhận được lưu bền vững vào SQL Server.
+        </span>
+    </div>
+</div>
+
+@if (!string.IsNullOrWhiteSpace(successMessage))
+{
+    <div class="alert-ocean-success mb-4 d-flex align-items-start gap-2" role="status" aria-live="polite">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
+            <polyline points="22 4 12 14.01 9 11.01" />
+        </svg>
+        <div>@successMessage</div>
+    </div>
+}
+
+@if (!string.IsNullOrWhiteSpace(warningMessage))
+{
+    <div class="alert-ocean-warning mb-4 d-flex align-items-start gap-2" role="alert">
+        <svg class="ui-icon flex-shrink-0 mt-1" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10.29 3.86 1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z" />
+            <line x1="12" y1="9" x2="12" y2="13" />
+            <line x1="12" y1="17" x2="12.01" y2="17" />
+        </svg>
+        <div>@warningMessage</div>
+    </div>
+}
+
+@if (Model.Items.Count == 0)
+{
+    <section class="empty-state-card" aria-labelledby="empty-donation-heading">
+        <div class="empty-state-icon" aria-hidden="true">
+            <svg class="ui-icon ui-icon-xl" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+            </svg>
+        </div>
+        <h2 id="empty-donation-heading" class="h4 fw-bold mb-2">Không có yêu cầu ủng hộ nào đang chờ</h2>
+        <p class="text-muted-token mb-4">
+            Hiện chưa có yêu cầu ủng hộ mới trong bộ nhớ chờ xác nhận. Khi du khách tạo yêu cầu đẩy bài review lên HOT, thông tin sẽ hiển thị tại đây.
+        </p>
+        <div class="d-flex flex-wrap justify-content-center gap-2">
+            <a asp-area="Admin" asp-controller="Dashboard" asp-action="Index" class="btn btn-outline-ocean">
+                <span>Quay lại Dashboard</span>
+            </a>
+            <a asp-area="" asp-controller="Places" asp-action="Index" class="btn btn-ghost-ocean">
+                <span>Xem trang địa điểm công khai</span>
+            </a>
+        </div>
+    </section>
+}
+else
+{
+    <!-- Desktop & Tablet Table (>= 768px) -->
+    <section class="moderation-table-panel d-none d-md-block" aria-label="Danh sách yêu cầu ủng hộ chờ xác nhận">
+        <div class="table-responsive">
+            <table class="table moderation-table align-middle mb-0">
+                <thead>
+                    <tr>
+                        <th scope="col">Mã tham chiếu</th>
+                        <th scope="col">Bài viết</th>
+                        <th scope="col">Số tiền</th>
+                        <th scope="col">Số ngày đẩy</th>
+                        <th scope="col">Người ủng hộ</th>
+                        <th scope="col">Thời điểm tạo (UTC+7)</th>
+                        <th scope="col" class="text-end">Hành động</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var item in Model.Items)
+                    {
+                        <tr>
+                            <td class="text-nowrap">
+                                <code class="donate-ref-badge">@item.ReferenceCode</code>
+                            </td>
+                            <td>
+                                <a asp-area=""
+                                   asp-controller="Places"
+                                   asp-action="Details"
+                                   asp-route-id="@item.PlaceId"
+                                   class="moderation-title-link fw-bold">
+                                    @item.PlaceName
+                                </a>
+                                <div class="small text-muted-token">Mã bài #@item.PlaceId</div>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="fw-bold text-foreground-token">@item.AmountLabel</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="badge-hot">
+                                    <span>+@item.Days ngày</span>
+                                </span>
+                            </td>
+                            <td>
+                                <span class="fw-semibold text-foreground-token">@item.DonorDisplayName</span>
+                            </td>
+                            <td class="text-nowrap">
+                                <span class="small fw-semibold text-foreground-token">@item.CreatedAtVietnamText</span>
+                            </td>
+                            <td>
+                                <div class="moderation-actions justify-content-end">
+                                    <form asp-area="Admin"
+                                          asp-controller="Donation"
+                                          asp-action="Confirm"
+                                          asp-route-id="@item.Id"
+                                          method="post"
+                                          asp-antiforgery="false"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Xác nhận đã nhận tiền cho mã @item.ReferenceCode (@item.AmountLabel, +@item.Days ngày HOT)?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="btn btn-primary btn-sm"
+                                                aria-label="Xác nhận yêu cầu @item.ReferenceCode">
+                                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <polyline points="20 6 9 17 4 12" />
+                                            </svg>
+                                            <span>Xác nhận</span>
+                                        </button>
+                                    </form>
+
+                                    <form asp-area="Admin"
+                                          asp-controller="Donation"
+                                          asp-action="Dismiss"
+                                          asp-route-id="@item.Id"
+                                          method="post"
+                                          asp-antiforgery="false"
+                                          class="d-inline"
+                                          onsubmit="return confirm('Xác nhận từ chối và xóa yêu cầu @item.ReferenceCode khỏi hàng đợi (không cộng tiền)?');">
+                                        @Html.AntiForgeryToken()
+                                        <button type="submit"
+                                                class="btn btn-danger btn-sm"
+                                                aria-label="Từ chối yêu cầu @item.ReferenceCode">
+                                            <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                                <line x1="18" y1="6" x2="6" y2="18" />
+                                                <line x1="6" y1="6" x2="18" y2="18" />
+                                            </svg>
+                                            <span>Từ chối</span>
+                                        </button>
+                                    </form>
+                                </div>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+            </table>
+        </div>
+    </section>
+
+    <!-- Mobile Card List (< 768px) — Zero horizontal overflow at 375px -->
+    <section class="d-md-none d-flex flex-column gap-3" aria-label="Danh sách yêu cầu ủng hộ chờ xác nhận trên di động">
+        @foreach (var item in Model.Items)
+        {
+            <article class="moderation-mobile-card">
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                    <code class="donate-ref-badge">@item.ReferenceCode</code>
+                    <span class="badge-hot">+@item.Days ngày</span>
+                </div>
+
+                <a asp-area=""
+                   asp-controller="Places"
+                   asp-action="Details"
+                   asp-route-id="@item.PlaceId"
+                   class="moderation-title-link fw-bold d-block mb-2">
+                    @item.PlaceName
+                </a>
+
+                <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 small mb-3">
+                    <span>Số tiền: <strong class="text-foreground-token">@item.AmountLabel</strong></span>
+                    <span class="text-muted-token">@item.CreatedAtVietnamText</span>
+                </div>
+
+                <div class="small text-muted-token mb-3">
+                    Người ủng hộ: <strong class="text-foreground-token">@item.DonorDisplayName</strong>
+                </div>
+
+                <div class="donate-mobile-actions">
+                    <form asp-area="Admin"
+                          asp-controller="Donation"
+                          asp-action="Confirm"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          asp-antiforgery="false"
+                          onsubmit="return confirm('Xác nhận đã nhận tiền cho mã @item.ReferenceCode?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-primary btn-sm w-100">
+                            <span>Xác nhận</span>
+                        </button>
+                    </form>
+
+                    <form asp-area="Admin"
+                          asp-controller="Donation"
+                          asp-action="Dismiss"
+                          asp-route-id="@item.Id"
+                          method="post"
+                          asp-antiforgery="false"
+                          onsubmit="return confirm('Từ chối và xóa yêu cầu @item.ReferenceCode khỏi hàng đợi?');">
+                        @Html.AntiForgeryToken()
+                        <button type="submit" class="btn btn-danger btn-sm w-100">
+                            <span>Từ chối</span>
+                        </button>
+                    </form>
+                </div>
+            </article>
+        }
+    </section>
+}

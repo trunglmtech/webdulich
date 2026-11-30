@@ -1,14 +1,20 @@
 @using NhaTrangTravel.Web.Services
-@* Inject ITouristPostService trực tiếp vào layout (chấp nhận được trong phạm vi đồ án) để hiển thị badge số bài chờ duyệt ở mọi trang quản trị; ưu tiên tái sử dụng ViewData["PendingModerationCount"] nếu controller đã truy vấn sẵn. *@
+@* Inject ITouristPostService và IDonationService trực tiếp vào layout (chấp nhận được trong phạm vi đồ án) để hiển thị badge số lượng chờ xử lý ở mọi trang quản trị; ưu tiên tái sử dụng ViewData nếu controller đã nạp sẵn. *@
 @inject ITouristPostService TouristPostService
+@inject IDonationService DonationService
 @{
     var currentController = ViewContext.RouteData.Values["controller"]?.ToString() ?? string.Empty;
     var isDashboard = string.Equals(currentController, "Dashboard", StringComparison.OrdinalIgnoreCase);
     var isModeration = string.Equals(currentController, "Moderation", StringComparison.OrdinalIgnoreCase);
+    var isDonation = string.Equals(currentController, "Donation", StringComparison.OrdinalIgnoreCase);
 
     var pendingModerationCount = ViewData["PendingModerationCount"] is int preloadedCount
         ? preloadedCount
         : await TouristPostService.GetPendingCountAsync(Context.RequestAborted);
+
+    var pendingDonationCount = ViewData["PendingDonationCount"] is int preloadedDonationCount
+        ? preloadedDonationCount
+        : await DonationService.GetPendingCountAsync(Context.RequestAborted);
 
     var fullNameClaim = User.FindFirst(AuthClaimsFactory.FullNameClaimType)?.Value;
     var displayName = !string.IsNullOrWhiteSpace(fullNameClaim)
@@ -99,6 +105,23 @@
                             </span>
                             <span class="admin-nav-badge @(pendingModerationCount > 0 ? "is-alert" : string.Empty)">
                                 @pendingModerationCount<span class="visually-hidden"> bài chờ duyệt</span>
+                            </span>
+                        </a>
+                    </li>
+                    <li>
+                        <a class="admin-nav-link"
+                           asp-area="Admin"
+                           asp-controller="Donation"
+                           asp-action="Index"
+                           aria-current="@(isDonation ? "page" : null)">
+                            <span class="d-inline-flex align-items-center gap-2">
+                                <svg class="ui-icon ui-icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                    <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z" />
+                                </svg>
+                                <span>Ủng hộ</span>
+                            </span>
+                            <span class="admin-nav-badge @(pendingDonationCount > 0 ? "is-alert" : string.Empty)">
+                                @pendingDonationCount<span class="visually-hidden"> yêu cầu ủng hộ chờ xác nhận</span>
                             </span>
                         </a>
                     </li>
