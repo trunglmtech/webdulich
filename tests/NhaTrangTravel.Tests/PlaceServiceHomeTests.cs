@@ -60,13 +60,14 @@ public class PlaceServiceHomeTests
 
         var homeItems = await service.GetFeaturedForHomeAsync(6, CancellationToken.None);
 
+        // Địa điểm không còn cơ chế boost (đã chuyển sang Articles): chỉ trả địa điểm IsFeatured = true.
         Assert.Equal(
-            new[] { "boosted-tourist", "featured-place" },
+            new[] { "featured-place" },
             homeItems.Select(p => p.Slug).ToArray());
 
         var limited = await service.GetFeaturedForHomeAsync(1, CancellationToken.None);
         Assert.Single(limited);
-        Assert.Equal("boosted-tourist", limited[0].Slug);
+        Assert.Equal("featured-place", limited[0].Slug);
 
         Assert.Empty(await service.GetFeaturedForHomeAsync(0, CancellationToken.None));
     }

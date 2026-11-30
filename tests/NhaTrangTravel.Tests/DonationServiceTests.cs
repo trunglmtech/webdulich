@@ -18,73 +18,72 @@ public class DonationServiceTests
         public void Advance(TimeSpan delta) => _utcNow = _utcNow.Add(delta);
     }
 
-    private static async Task<(Place TouristApproved, Place AdminPlace, Place TouristPending, Place TouristRejected, Place TouristUnpublished)>
-        SeedPlacesAsync(ApplicationDbContext db)
+    private static async Task<(Article Approved, Article Pending, Article Rejected)>
+        SeedArticlesAsync(ApplicationDbContext db)
     {
-        var (admin, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
+        var (_, beach, _) = await PlaceTestDbHelper.SeedBaseEntitiesAsync(db);
 
-        var touristApproved = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id,
-            name: "Review Hòn Mun của du khách",
-            slug: "review-hon-mun-du-khach",
-            ownerType: OwnerTypes.Tourist,
-            approvalStatus: ApprovalStatuses.Approved,
-            isPublished: true);
+        var approved = new Article
+        {
+            Title = "Kinh nghiệm lặn ngắm san hô Hòn Mun",
+            Slug = "kinh-nghiem-lan-ngam-san-ho-hon-mun",
+            Summary = "Trải nghiệm lặn biển tuyệt vời tại Hòn Mun Nha Trang.",
+            Content = "Nội dung chi tiết trải nghiệm lặn ngắm san hô tại Hòn Mun Nha Trang cho du khách.",
+            Region = RegionLabels.NamNhaTrangKey,
+            CategoryId = beach.Id,
+            AuthorName = "Nguyễn Minh Anh",
+            Status = ArticleStatuses.Approved,
+            CreatedAt = DateTime.UtcNow
+        };
 
-        var adminPlace = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id,
-            name: "Địa điểm chính thức của Admin",
-            slug: "dia-diem-chinh-thuc-admin",
-            ownerType: OwnerTypes.Admin,
-            approvalStatus: ApprovalStatuses.Approved,
-            isPublished: true);
+        var pending = new Article
+        {
+            Title = "Bài viết đang chờ duyệt",
+            Slug = "bai-viet-dang-cho-duyet",
+            Summary = "Bài viết chưa được duyệt.",
+            Content = "Nội dung bài viết đang chờ quản trị viên kiểm duyệt trước khi hiển thị.",
+            Region = RegionLabels.NhaTrangKey,
+            CategoryId = beach.Id,
+            AuthorName = "Trần Văn B",
+            Status = ArticleStatuses.Pending,
+            CreatedAt = DateTime.UtcNow
+        };
 
-        var touristPending = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id,
-            name: "Review chờ duyệt",
-            slug: "review-cho-duyet",
-            ownerType: OwnerTypes.Tourist,
-            approvalStatus: ApprovalStatuses.Pending,
-            isPublished: false);
+        var rejected = new Article
+        {
+            Title = "Bài viết đã bị từ chối",
+            Slug = "bai-viet-da-bi-tu-choi",
+            Summary = "Bài viết bị từ chối.",
+            Content = "Nội dung bài viết không đạt tiêu chuẩn kiểm duyệt cộng đồng Nha Trang.",
+            Region = RegionLabels.BacNhaTrangKey,
+            CategoryId = beach.Id,
+            AuthorName = "Lê Thị C",
+            Status = ArticleStatuses.Rejected,
+            CreatedAt = DateTime.UtcNow
+        };
 
-        var touristRejected = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id,
-            name: "Review bị từ chối",
-            slug: "review-bi-tu-choi",
-            ownerType: OwnerTypes.Tourist,
-            approvalStatus: ApprovalStatuses.Rejected,
-            isPublished: false);
-
-        var touristUnpublished = PlaceTestDbHelper.CreatePlace(
-            beach.Id, admin.Id,
-            name: "Review đã duyệt nhưng tạm ẩn",
-            slug: "review-tam-an",
-            ownerType: OwnerTypes.Tourist,
-            approvalStatus: ApprovalStatuses.Approved,
-            isPublished: false);
-
-        db.Places.AddRange(touristApproved, adminPlace, touristPending, touristRejected, touristUnpublished);
+        db.Articles.AddRange(approved, pending, rejected);
         await db.SaveChangesAsync();
 
-        return (touristApproved, adminPlace, touristPending, touristRejected, touristUnpublished);
+        return (approved, pending, rejected);
     }
 
     [Fact]
-    public async Task CreatePendingRequestAsync_ValidTouristApprovedPublishedPlace_AddsToCacheWithoutChangingDatabase()
+    public async Task CreatePendingRequestAsync_ValidApprovedArticle_AddsToCacheWithoutChangingDatabase()
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var nowUtc = new DateTimeOffset(2026, 7, 1, 10, 0, 0, TimeSpan.Zero);
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, new FixedTimeProvider(nowUtc));
 
-        var created = await service.CreatePendingRequestAsync(touristApproved.Id, 50_000, "  Trần Minh  ", CancellationToken.None);
+        var created = await service.CreatePendingRequestAsync(approved.Id, 50_000, "  Trần Minh  ", CancellationToken.None);
 
         Assert.NotEqual(Guid.Empty, created.Id);
-        Assert.Equal(touristApproved.Id, created.PlaceId);
-        Assert.Equal(touristApproved.Name, created.PlaceName);
-        Assert.Equal(touristApproved.Slug, created.PlaceSlug);
+        Assert.Equal(approved.Id, created.ArticleId);
+        Assert.Equal(approved.Title, created.ArticleTitle);
+        Assert.Equal(approved.Slug, created.ArticleSlug);
         Assert.Equal(50_000, created.AmountVnd);
         Assert.Equal(15, created.Days);
         Assert.Equal("Trần Minh", created.DonorName);
@@ -97,9 +96,9 @@ public class DonationServiceTests
         Assert.Equal(created.ReferenceCode, item.ReferenceCode);
 
         // Chưa xác nhận -> CSDL không thay đổi.
-        var placeInDb = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
-        Assert.Equal(0m, placeInDb.DonationTotal);
-        Assert.Null(placeInDb.BoostUntil);
+        var articleInDb = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
+        Assert.Equal(0m, articleInDb.DonationTotal);
+        Assert.Null(articleInDb.BoostUntil);
     }
 
     [Theory]
@@ -112,33 +111,29 @@ public class DonationServiceTests
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance);
 
         await Assert.ThrowsAsync<ArgumentException>(() =>
-            service.CreatePendingRequestAsync(touristApproved.Id, invalidAmount, "Khách", CancellationToken.None));
+            service.CreatePendingRequestAsync(approved.Id, invalidAmount, "Khách", CancellationToken.None));
 
         Assert.Empty(await service.GetPendingAsync(CancellationToken.None));
     }
 
     [Fact]
-    public async Task CreatePendingRequestAsync_AdminOrNonPublicPlaces_ThrowsInvalidOperationException()
+    public async Task CreatePendingRequestAsync_NonApprovedOrMissingArticles_ThrowsInvalidOperationException()
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var (_, adminPlace, touristPending, touristRejected, touristUnpublished) = await SeedPlacesAsync(db);
+        var (_, pending, rejected) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance);
 
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.CreatePendingRequestAsync(adminPlace.Id, 30_000, "Khách", CancellationToken.None));
+            service.CreatePendingRequestAsync(pending.Id, 30_000, "Khách", CancellationToken.None));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.CreatePendingRequestAsync(touristPending.Id, 30_000, "Khách", CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.CreatePendingRequestAsync(touristRejected.Id, 30_000, "Khách", CancellationToken.None));
-        await Assert.ThrowsAsync<InvalidOperationException>(() =>
-            service.CreatePendingRequestAsync(touristUnpublished.Id, 30_000, "Khách", CancellationToken.None));
+            service.CreatePendingRequestAsync(rejected.Id, 30_000, "Khách", CancellationToken.None));
         await Assert.ThrowsAsync<InvalidOperationException>(() =>
             service.CreatePendingRequestAsync(999_999, 30_000, "Khách", CancellationToken.None));
 
@@ -151,17 +146,17 @@ public class DonationServiceTests
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var nowUtc = new DateTimeOffset(2026, 7, 1, 8, 30, 0, TimeSpan.Zero);
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, new FixedTimeProvider(nowUtc));
-        var req = await service.CreatePendingRequestAsync(touristApproved.Id, 50_000, "Minh", CancellationToken.None);
+        var req = await service.CreatePendingRequestAsync(approved.Id, 50_000, "Minh", CancellationToken.None);
 
         var confirmed = await service.ConfirmAsync(req.Id, "admin", CancellationToken.None);
 
         Assert.True(confirmed);
         Assert.Empty(await service.GetPendingAsync(CancellationToken.None));
 
-        var updated = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
+        var updated = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
         Assert.Equal(50_000m, updated.DonationTotal);
         Assert.Equal(nowUtc.UtcDateTime.AddDays(15), updated.BoostUntil);
         Assert.NotNull(updated.UpdatedAt);
@@ -173,20 +168,20 @@ public class DonationServiceTests
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero));
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, clock);
 
         // Lần 1: 50.000đ -> +15 ngày (đến 2026-07-16 09:00 UTC)
-        var req1 = await service.CreatePendingRequestAsync(touristApproved.Id, 50_000, "Khách 1", CancellationToken.None);
+        var req1 = await service.CreatePendingRequestAsync(approved.Id, 50_000, "Khách 1", CancellationToken.None);
         Assert.True(await service.ConfirmAsync(req1.Id, "admin", CancellationToken.None));
 
         // 2 ngày sau (khi boost cũ vẫn còn 13 ngày), khách ủng hộ thêm 30.000đ (+7 ngày).
         clock.Advance(TimeSpan.FromDays(2));
-        var req2 = await service.CreatePendingRequestAsync(touristApproved.Id, 30_000, "Khách 2", CancellationToken.None);
+        var req2 = await service.CreatePendingRequestAsync(approved.Id, 30_000, "Khách 2", CancellationToken.None);
         Assert.True(await service.ConfirmAsync(req2.Id, "admin", CancellationToken.None));
 
-        var updated = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
+        var updated = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
         Assert.Equal(80_000m, updated.DonationTotal);
         // Phải cộng nối tiếp vào hạn cũ (2026-07-16 + 7 = 2026-07-23), KHÔNG reset về (2026-07-03 + 7 = 2026-07-10).
         Assert.Equal(new DateTime(2026, 7, 23, 9, 0, 0, DateTimeKind.Utc), updated.BoostUntil);
@@ -198,19 +193,19 @@ public class DonationServiceTests
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var nowUtc = new DateTimeOffset(2026, 7, 20, 12, 0, 0, TimeSpan.Zero);
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         // Giả lập bài từng được boost nhưng đã hết hạn 5 ngày trước.
-        touristApproved.DonationTotal = 30_000m;
-        touristApproved.BoostUntil = nowUtc.UtcDateTime.AddDays(-5);
+        approved.DonationTotal = 30_000m;
+        approved.BoostUntil = nowUtc.UtcDateTime.AddDays(-5);
         await db.SaveChangesAsync();
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, new FixedTimeProvider(nowUtc));
-        var req = await service.CreatePendingRequestAsync(touristApproved.Id, 100_000, "Khách mới", CancellationToken.None);
+        var req = await service.CreatePendingRequestAsync(approved.Id, 100_000, "Khách mới", CancellationToken.None);
 
         Assert.True(await service.ConfirmAsync(req.Id, "admin", CancellationToken.None));
 
-        var updated = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
+        var updated = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
         Assert.Equal(130_000m, updated.DonationTotal);
         // Hạn mới phải = now + 30 ngày (2026-08-19), KHÔNG cộng vào quá khứ (2026-07-15 + 30 = 2026-08-14).
         Assert.Equal(nowUtc.UtcDateTime.AddDays(30), updated.BoostUntil);
@@ -222,10 +217,10 @@ public class DonationServiceTests
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var nowUtc = new DateTimeOffset(2026, 7, 5, 10, 0, 0, TimeSpan.Zero);
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, new FixedTimeProvider(nowUtc));
-        var req = await service.CreatePendingRequestAsync(touristApproved.Id, 200_000, "Khách", CancellationToken.None);
+        var req = await service.CreatePendingRequestAsync(approved.Id, 200_000, "Khách", CancellationToken.None);
 
         var firstResult = await service.ConfirmAsync(req.Id, "admin-1", CancellationToken.None);
         var secondResult = await service.ConfirmAsync(req.Id, "admin-2", CancellationToken.None);
@@ -233,7 +228,7 @@ public class DonationServiceTests
         Assert.True(firstResult);
         Assert.False(secondResult);
 
-        var updated = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
+        var updated = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
         Assert.Equal(200_000m, updated.DonationTotal);
         Assert.Equal(nowUtc.UtcDateTime.AddDays(60), updated.BoostUntil);
     }
@@ -247,11 +242,11 @@ public class DonationServiceTests
                 .UseInMemoryDatabase(dbName)
                 .Options;
 
-        int placeId;
+        int articleId;
         await using (var seedDb = new ApplicationDbContext(CreateOptions()))
         {
-            var (touristApproved, _, _, _, _) = await SeedPlacesAsync(seedDb);
-            placeId = touristApproved.Id;
+            var (approved, _, _) = await SeedArticlesAsync(seedDb);
+            articleId = approved.Id;
         }
 
         using var sharedCache = new MemoryCache(new MemoryCacheOptions());
@@ -262,7 +257,7 @@ public class DonationServiceTests
         await using (var createDb = new ApplicationDbContext(CreateOptions()))
         {
             var createService = new DonationService(createDb, sharedCache, NullLogger<DonationService>.Instance, timeProvider);
-            var req = await createService.CreatePendingRequestAsync(placeId, 50_000, "Đồng thời", CancellationToken.None);
+            var req = await createService.CreatePendingRequestAsync(articleId, 50_000, "Đồng thời", CancellationToken.None);
             requestId = req.Id;
         }
 
@@ -283,9 +278,9 @@ public class DonationServiceTests
         Assert.Equal(7, results.Count(r => !r));
 
         await using var verifyDb = new ApplicationDbContext(CreateOptions());
-        var place = await verifyDb.Places.AsNoTracking().SingleAsync(p => p.Id == placeId);
-        Assert.Equal(50_000m, place.DonationTotal);
-        Assert.Equal(nowUtc.UtcDateTime.AddDays(15), place.BoostUntil);
+        var article = await verifyDb.Articles.AsNoTracking().SingleAsync(a => a.Id == articleId);
+        Assert.Equal(50_000m, article.DonationTotal);
+        Assert.Equal(nowUtc.UtcDateTime.AddDays(15), article.BoostUntil);
     }
 
     [Fact]
@@ -293,10 +288,10 @@ public class DonationServiceTests
     {
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance);
-        var req = await service.CreatePendingRequestAsync(touristApproved.Id, 100_000, "Khách hủy", CancellationToken.None);
+        var req = await service.CreatePendingRequestAsync(approved.Id, 100_000, "Khách hủy", CancellationToken.None);
 
         var dismissed = await service.DismissAsync(req.Id, "admin", CancellationToken.None);
         var dismissedAgain = await service.DismissAsync(req.Id, "admin", CancellationToken.None);
@@ -305,7 +300,7 @@ public class DonationServiceTests
         Assert.False(dismissedAgain);
         Assert.Empty(await service.GetPendingAsync(CancellationToken.None));
 
-        var unchanged = await db.Places.AsNoTracking().SingleAsync(p => p.Id == touristApproved.Id);
+        var unchanged = await db.Articles.AsNoTracking().SingleAsync(a => a.Id == approved.Id);
         Assert.Equal(0m, unchanged.DonationTotal);
         Assert.Null(unchanged.BoostUntil);
     }
@@ -316,10 +311,10 @@ public class DonationServiceTests
         await using var db = PlaceTestDbHelper.CreateContext();
         using var cache = new MemoryCache(new MemoryCacheOptions());
         var clock = new MutableTimeProvider(new DateTimeOffset(2026, 7, 1, 0, 0, 0, TimeSpan.Zero));
-        var (touristApproved, _, _, _, _) = await SeedPlacesAsync(db);
+        var (approved, _, _) = await SeedArticlesAsync(db);
 
         var service = new DonationService(db, cache, NullLogger<DonationService>.Instance, clock);
-        var req = await service.CreatePendingRequestAsync(touristApproved.Id, 30_000, "Hết hạn", CancellationToken.None);
+        var req = await service.CreatePendingRequestAsync(approved.Id, 30_000, "Hết hạn", CancellationToken.None);
 
         // Sau 23 giờ 59 phút: vẫn còn trong hàng đợi.
         clock.Advance(TimeSpan.FromHours(23) + TimeSpan.FromMinutes(59));
