@@ -123,8 +123,9 @@ public static class PlaceViewModelFactory
             CreatedAt = place.CreatedAt,
             Related = ToCards(related, currentUtc),
             DonationTotal = place.DonationTotal,
-            // PR #14 sẽ mở luồng ủng hộ bài viết; tạm khóa ở PR #11.
-            CanDonate = false
+            CanDonate = string.Equals(place.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase)
+                && place.IsPublished
+                && string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase)
         };
     }
 
