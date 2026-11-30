@@ -82,6 +82,25 @@ flowchart LR
 - **Đánh giá công khai (`IReviewService`)**: lấy toàn bộ `Reviews` của `PlaceId`, sắp xếp `CreatedAt DESC`; điểm trung bình = `AVG(Rating)` (làm tròn 1 chữ số thập phân khi hiển thị).
 - **Trang chủ**: ưu tiên bài viết đang boost (`Articles.Status == "approved" && BoostUntil != null && BoostUntil > now`) → địa điểm nổi bật (`Places.IsPublished && Places.IsFeatured`) → mới nhất (`CreatedAt DESC`).
 
+### 2.5. Bảng ánh xạ tái cấu trúc từ mã nguồn cũ (PR #12 / #13 / #14)
+
+Để chuyển đổi an toàn từ thiết kế 3 bảng cũ sang mô hình 5 bảng mới mà không làm vỡ CI, các thành phần đã merge sẽ được thay thế theo bảng ánh xạ sau:
+
+| Code hiện có (đã merge) | Thay bằng (mô hình mới) | Ghi chú |
+|---|---|---|
+| `TouristPostService` / `ITouristPostService` (tạo bản ghi `Places` chờ duyệt) | `ArticleService` / `IArticleService` (tạo `Articles`, `Status = pending`) | Bỏ hoàn toàn việc tạo `Places` từ phía khách |
+| `ModerationController` (duyệt `Places` có `OwnerType = tourist`) | `Admin/ArticlesController` (duyệt `Articles`) | Bài viết là đối tượng được duyệt, không phải địa điểm |
+| `DonationService` (cộng `Places.DonationTotal`, `Places.BoostUntil`) | `DonationService` (cộng `Articles.DonationTotal`, `Articles.BoostUntil`) | Giữ nguyên bảng giá 30k/50k/100k/200k |
+| `PlaceService` lọc `OwnerType` + `ApprovalStatus` | `PlaceService` chỉ lọc `IsPublished` | Địa điểm không còn phân biệt chủ sở hữu |
+| `Views/Places/SubmitReview.cshtml` (form "gửi bài review" tạo địa điểm) | `Views/Articles/Create.cshtml` (form đăng bài viết) | Đổi tên route/khóa hiển thị |
+| `Views/Places/Details.cshtml` khối đánh giá placeholder | Khối đánh giá thật từ `Reviews` | Đánh giá không qua duyệt |
+
+**Thứ tự thực hiện để tránh vỡ CI**:
+1. **PR #18**: Tạo migration thêm 2 bảng `Articles` và `Reviews` cùng Entity/DbContext.
+2. **PR #19**: Chuyển luồng khách đăng bài và Admin duyệt bài sang `ArticleService` + `ArticlesController` + `Admin/ArticlesController`.
+3. **PR #20**: Triển khai `ReviewService` + `ReviewsController` và khối đánh giá thật trên `Views/Places/Details.cshtml`.
+4. **PR #21**: Chuyển `DonationService` sang `Articles`, đơn giản hóa `PlaceService` (chỉ lọc `IsPublished`) và dọn dẹp cột legacy.
+
 ---
 
 ## 3. Luồng xử lý Request chi tiết
