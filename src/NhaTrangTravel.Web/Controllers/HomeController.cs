@@ -15,11 +15,16 @@ public class HomeController : Controller
 
     private readonly IPlaceService _placeService;
     private readonly IArticleService _articleService;
+    private readonly IReviewService _reviewService;
 
-    public HomeController(IPlaceService placeService, IArticleService articleService)
+    public HomeController(
+        IPlaceService placeService,
+        IArticleService articleService,
+        IReviewService reviewService)
     {
         _placeService = placeService;
         _articleService = articleService;
+        _reviewService = reviewService;
     }
 
     public async Task<IActionResult> Index(CancellationToken ct = default)
@@ -27,6 +32,9 @@ public class HomeController : Controller
         var featuredPlaces = await _placeService.GetFeaturedForHomeAsync(HomeFeaturedLimit, ct);
         var categories = await _placeService.GetCategoryOptionsAsync(ct);
         var regionCounts = await _placeService.GetRegionCountsAsync(ct);
+        var ratingSummaries = await _reviewService.GetSummariesForPlacesAsync(
+            featuredPlaces.Select(p => p.Id),
+            ct);
         var publishedArticles = await _articleService.GetPublishedAsync(
             new ArticleQuery { Page = 1, PageSize = HomeCommunityArticlesLimit },
             ct);
@@ -35,7 +43,8 @@ public class HomeController : Controller
         var viewModel = PlaceViewModelFactory.ToHomeViewModel(
             featuredPlaces,
             categories,
-            regionCounts);
+            regionCounts,
+            ratingSummaries: ratingSummaries);
 
         viewModel.CommunityArticles = publishedArticles.Items
             .Select(a => ArticleCardViewModel.FromArticle(a, nowUtc))

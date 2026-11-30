@@ -25,7 +25,10 @@ public static class PlaceViewModelFactory
                 "Thác Yang Bay, rừng núi sinh thái, suối khoáng nóng và trải nghiệm xanh mát gần thiên nhiên.")
         };
 
-    public static PlaceCardViewModel ToCard(Place place, DateTime? nowUtc = null)
+    public static PlaceCardViewModel ToCard(
+        Place place,
+        DateTime? nowUtc = null,
+        PlaceRatingSummary? ratingSummary = null)
     {
         ArgumentNullException.ThrowIfNull(place);
         var currentUtc = nowUtc ?? DateTime.UtcNow;
@@ -40,17 +43,29 @@ public static class PlaceViewModelFactory
             RegionLabel = ResolveRegionLabel(place.Region),
             CategoryName = place.Category?.Name ?? string.Empty,
             Rating = place.Rating,
+            AverageRating = ratingSummary?.Average,
+            ReviewCount = ratingSummary?.Count ?? 0,
             ViewCount = place.ViewCount,
             IsHot = IsBoostActive(place.BoostUntil, currentUtc),
             BoostUntil = place.BoostUntil
         };
     }
 
-    public static IReadOnlyList<PlaceCardViewModel> ToCards(IEnumerable<Place> places, DateTime? nowUtc = null)
+    public static IReadOnlyList<PlaceCardViewModel> ToCards(
+        IEnumerable<Place> places,
+        DateTime? nowUtc = null,
+        IReadOnlyDictionary<int, PlaceRatingSummary>? ratingSummaries = null)
     {
         ArgumentNullException.ThrowIfNull(places);
         var currentUtc = nowUtc ?? DateTime.UtcNow;
-        return places.Select(p => ToCard(p, currentUtc)).ToList();
+        return places
+            .Select(p => ToCard(
+                p,
+                currentUtc,
+                ratingSummaries is not null && ratingSummaries.TryGetValue(p.Id, out var summary)
+                    ? summary
+                    : null))
+            .ToList();
     }
 
     public static PlaceListViewModel ToListViewModel(
@@ -59,7 +74,8 @@ public static class PlaceViewModelFactory
         int? categoryId,
         string? rawRegion,
         IReadOnlyList<CategoryOption> categories,
-        DateTime? nowUtc = null)
+        DateTime? nowUtc = null,
+        IReadOnlyDictionary<int, PlaceRatingSummary>? ratingSummaries = null)
     {
         ArgumentNullException.ThrowIfNull(paged);
         ArgumentNullException.ThrowIfNull(categories);
@@ -70,7 +86,7 @@ public static class PlaceViewModelFactory
 
         return new PlaceListViewModel
         {
-            Items = ToCards(paged.Items, currentUtc),
+            Items = ToCards(paged.Items, currentUtc, ratingSummaries),
             TotalCount = paged.TotalCount,
             Page = paged.Page,
             PageSize = paged.PageSize,
@@ -89,7 +105,11 @@ public static class PlaceViewModelFactory
         Place place,
         IEnumerable<Place> related,
         DateTime? nowUtc = null,
-        int? viewCountOverride = null)
+        int? viewCountOverride = null,
+        IReadOnlyList<PlaceReviewItem>? reviews = null,
+        PlaceRatingSummary? ratingSummary = null,
+        Review? myReview = null,
+        IReadOnlyDictionary<int, PlaceRatingSummary>? relatedRatingSummaries = null)
     {
         ArgumentNullException.ThrowIfNull(place);
         ArgumentNullException.ThrowIfNull(related);
@@ -121,11 +141,15 @@ public static class PlaceViewModelFactory
             IsHot = IsBoostActive(place.BoostUntil, currentUtc),
             BoostUntil = place.BoostUntil,
             CreatedAt = place.CreatedAt,
-            Related = ToCards(related, currentUtc),
+            Related = ToCards(related, currentUtc, relatedRatingSummaries),
             DonationTotal = place.DonationTotal,
             CanDonate = string.Equals(place.OwnerType, OwnerTypes.Tourist, StringComparison.OrdinalIgnoreCase)
                 && place.IsPublished
-                && string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase)
+                && string.Equals(place.ApprovalStatus, ApprovalStatuses.Approved, StringComparison.OrdinalIgnoreCase),
+            Reviews = reviews ?? Array.Empty<PlaceReviewItem>(),
+            AverageRating = ratingSummary?.Average,
+            ReviewCount = ratingSummary?.Count ?? 0,
+            MyReview = myReview
         };
     }
 
@@ -133,7 +157,8 @@ public static class PlaceViewModelFactory
         IEnumerable<Place> featuredPlaces,
         IReadOnlyList<CategoryOption> categories,
         IReadOnlyDictionary<RegionType, int> regionCounts,
-        DateTime? nowUtc = null)
+        DateTime? nowUtc = null,
+        IReadOnlyDictionary<int, PlaceRatingSummary>? ratingSummaries = null)
     {
         ArgumentNullException.ThrowIfNull(featuredPlaces);
         ArgumentNullException.ThrowIfNull(categories);
@@ -154,7 +179,7 @@ public static class PlaceViewModelFactory
 
         return new HomeIndexViewModel
         {
-            FeaturedPlaces = ToCards(featuredPlaces, currentUtc),
+            FeaturedPlaces = ToCards(featuredPlaces, currentUtc, ratingSummaries),
             Regions = regions,
             Categories = categories,
             TotalPublishedPlaces = totalPublishedPlaces

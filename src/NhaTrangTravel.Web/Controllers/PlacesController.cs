@@ -15,15 +15,18 @@ public class PlacesController : Controller
     private const int RelatedLimit = 3;
 
     private readonly IPlaceService _placeService;
+    private readonly IReviewService _reviewService;
     private readonly IDonationService _donationService;
     private readonly ILogger<PlacesController> _logger;
 
     public PlacesController(
         IPlaceService placeService,
+        IReviewService reviewService,
         IDonationService donationService,
         ILogger<PlacesController> logger)
     {
         _placeService = placeService ?? throw new ArgumentNullException(nameof(placeService));
+        _reviewService = reviewService ?? throw new ArgumentNullException(nameof(reviewService));
         _donationService = donationService ?? throw new ArgumentNullException(nameof(donationService));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
@@ -47,13 +50,17 @@ public class PlacesController : Controller
 
         var paged = await _placeService.GetPagedAsync(query, ct);
         var categories = await _placeService.GetCategoryOptionsAsync(ct);
+        var ratingSummaries = await _reviewService.GetSummariesForPlacesAsync(
+            paged.Items.Select(p => p.Id),
+            ct);
 
         var viewModel = PlaceViewModelFactory.ToListViewModel(
             paged,
             keyword,
             categoryId,
             region,
-            categories);
+            categories,
+            ratingSummaries: ratingSummaries);
 
         return View(viewModel);
     }
@@ -69,11 +76,27 @@ public class PlacesController : Controller
 
         var incremented = await _placeService.IncrementViewCountAsync(id, ct);
         var related = await _placeService.GetRelatedAsync(id, RelatedLimit, ct);
+        var reviews = await _reviewService.GetForPlaceAsync(id, ct);
+        var ratingSummary = await _reviewService.GetSummaryAsync(id, ct);
+        var relatedRatingSummaries = await _reviewService.GetSummariesForPlacesAsync(
+            related.Select(p => p.Id),
+            ct);
+
+        Review? myReview = null;
+        var rawUserId = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (int.TryParse(rawUserId, out var currentUserId) && currentUserId > 0)
+        {
+            myReview = await _reviewService.GetOwnAsync(id, currentUserId, ct);
+        }
 
         var viewModel = PlaceViewModelFactory.ToDetailViewModel(
             place,
             related,
-            viewCountOverride: incremented ? place.ViewCount + 1 : place.ViewCount);
+            viewCountOverride: incremented ? place.ViewCount + 1 : place.ViewCount,
+            reviews: reviews,
+            ratingSummary: ratingSummary,
+            myReview: myReview,
+            relatedRatingSummaries: relatedRatingSummaries);
 
         return View(viewModel);
     }
