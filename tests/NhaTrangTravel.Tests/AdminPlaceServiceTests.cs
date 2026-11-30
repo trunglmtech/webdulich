@@ -301,4 +301,209 @@ public class AdminPlaceServiceTests : IDisposable
             Assert.Empty(Directory.GetFiles(uploadsDir));
         }
     }
+
+    [Fact]
+    public async Task UpdateAsync_TouristPendingPost_WithIsPublishedTrue_ForcesUnpublished_AndDoesNotThrow()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var touristPlace = Place.CreateTouristReview(
+            name: "Đánh giá bãi biển Hòn Chồng",
+            slug: "danh-gia-bai-bien-hon-chong",
+            summary: "Trải nghiệm ngắm hoàng hôn tuyệt đẹp tại Hòn Chồng.",
+            description: "Bãi đá Hòn Chồng có khung cảnh yên bình, thích hợp đi dạo buổi chiều cùng gia đình và bạn bè.",
+            address: "Vĩnh Phước, Nha Trang, Khánh Hòa",
+            authorName: "Nguyễn Văn A",
+            authorEmail: "a@example.com",
+            rating: 5,
+            region: RegionType.NhaTrang,
+            categoryId: categoryId,
+            createdByUserId: 1);
+        db.Places.Add(touristPlace);
+        await db.SaveChangesAsync();
+
+        var form = BuildValidForm(categoryId, isPublished: true);
+        form.Name = "Đánh giá bãi biển Hòn Chồng (Đã biên tập)";
+
+        var updated = await adminSvc.UpdateAsync(touristPlace.Id, form, "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(touristPlace.Id);
+        Assert.NotNull(after);
+        Assert.False(after.IsPublished);
+        Assert.Equal(ApprovalStatuses.Pending, after.ApprovalStatus);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_TouristRejectedPost_WithIsPublishedTrue_ForcesUnpublished_AndDoesNotThrow()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var touristPlace = Place.CreateTouristReview(
+            name: "Đánh giá quán hải sản ven biển",
+            slug: "danh-gia-quan-hai-san-ven-bien",
+            summary: "Tóm tắt ngắn gọn về quán hải sản gần trung tâm.",
+            description: "Nội dung đánh giá quán hải sản với không gian thoáng mát và giá cả hợp lý tại Nha Trang.",
+            address: "Trần Phú, Nha Trang, Khánh Hòa",
+            authorName: "Trần Thị B",
+            authorEmail: "b@example.com",
+            rating: 4,
+            region: RegionType.NhaTrang,
+            categoryId: categoryId,
+            createdByUserId: 1);
+        touristPlace.ApprovalStatus = ApprovalStatuses.Rejected;
+        touristPlace.IsPublished = false;
+        db.Places.Add(touristPlace);
+        await db.SaveChangesAsync();
+
+        var form = BuildValidForm(categoryId, isPublished: true);
+        var updated = await adminSvc.UpdateAsync(touristPlace.Id, form, "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(touristPlace.Id);
+        Assert.NotNull(after);
+        Assert.False(after.IsPublished);
+        Assert.Equal(ApprovalStatuses.Rejected, after.ApprovalStatus);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_TouristApprovedPost_WithIsPublishedTrue_Publishes()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var touristPlace = Place.CreateTouristReview(
+            name: "Đánh giá vịnh Ninh Vân yên tĩnh",
+            slug: "danh-gia-vinh-ninh-van-yen-tinh",
+            summary: "Vịnh Ninh Vân có làn nước trong vắt và không gian nghỉ dưỡng riêng tư.",
+            description: "Trải nghiệm nghỉ dưỡng tại vịnh Ninh Vân rất đáng nhớ với cảnh quan thiên nhiên hoang sơ và dịch vụ chu đáo.",
+            address: "Ninh Vân, Ninh Hòa, Khánh Hòa",
+            authorName: "Lê Văn C",
+            authorEmail: "c@example.com",
+            rating: 5,
+            region: RegionType.NhaTrang,
+            categoryId: categoryId,
+            createdByUserId: 1);
+        touristPlace.ApprovalStatus = ApprovalStatuses.Approved;
+        touristPlace.IsPublished = false;
+        db.Places.Add(touristPlace);
+        await db.SaveChangesAsync();
+
+        var form = BuildValidForm(categoryId, isPublished: true);
+        var updated = await adminSvc.UpdateAsync(touristPlace.Id, form, "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(touristPlace.Id);
+        Assert.NotNull(after);
+        Assert.True(after.IsPublished);
+        Assert.Equal(ApprovalStatuses.Approved, after.ApprovalStatus);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_AdminPlace_WithIsPublishedFalse_Unpublishes()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var id = await adminSvc.CreateAsync(BuildValidForm(categoryId, isPublished: true), "admin");
+
+        var updated = await adminSvc.UpdateAsync(id, BuildValidForm(categoryId, isPublished: false), "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(id);
+        Assert.NotNull(after);
+        Assert.False(after.IsPublished);
+        Assert.Equal(OwnerTypes.Admin, after.OwnerType);
+    }
+
+    [Fact]
+    public async Task CreateAsync_WhenSaveChangesThrowsDbUpdateException_CleansUpUploadedFile()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var slugService = new VietnameseSlugService(db);
+        var uploadService = new LocalFileUploadService(_tempWebRoot, NullLogger<LocalFileUploadService>.Instance);
+
+        var failingService = new AdminPlaceService(
+            db,
+            slugService,
+            uploadService,
+            NullLogger<AdminPlaceService>.Instance,
+            saveChangesAsync: _ => throw new DbUpdateException("Simulated DB failure"),
+            isSlugUniqueViolation: _ => false);
+
+        var uploadsDir = Path.Combine(_tempWebRoot, "uploads", "places");
+        var beforeCount = Directory.Exists(uploadsDir) ? Directory.GetFiles(uploadsDir).Length : 0;
+
+        await Assert.ThrowsAsync<DbUpdateException>(
+            () => failingService.CreateAsync(BuildValidForm(categoryId, imageFile: CreateValidPngFile()), "admin"));
+
+        var afterCount = Directory.Exists(uploadsDir) ? Directory.GetFiles(uploadsDir).Length : 0;
+        Assert.Equal(beforeCount, afterCount);
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithNewImage_ReplacesImageUrlAndDeletesOldUploadedFile()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var id = await adminSvc.CreateAsync(BuildValidForm(categoryId, imageFile: CreateValidPngFile("old.png")), "admin");
+        var before = await adminSvc.GetByIdAsync(id);
+        Assert.NotNull(before?.ImageUrl);
+        var oldPhysicalPath = Path.Combine(_tempWebRoot, before.ImageUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(oldPhysicalPath));
+
+        var updated = await adminSvc.UpdateAsync(id, BuildValidForm(categoryId, imageFile: CreateValidPngFile("new.png")), "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(id);
+        Assert.NotNull(after?.ImageUrl);
+        Assert.NotEqual(before.ImageUrl, after.ImageUrl);
+        Assert.False(File.Exists(oldPhysicalPath));
+
+        var newPhysicalPath = Path.Combine(_tempWebRoot, after.ImageUrl.TrimStart('/').Replace('/', Path.DirectorySeparatorChar));
+        Assert.True(File.Exists(newPhysicalPath));
+    }
+
+    [Fact]
+    public async Task UpdateAsync_WithNewImage_WhenOldImageIsSeed_PreservesSeedFile()
+    {
+        await using var db = CreateDb();
+        var categoryId = await SeedAdminAndCategoryAsync(db);
+        var (adminSvc, _, _) = CreateServices(db);
+
+        var seedDir = Path.Combine(_tempWebRoot, "uploads", "seed");
+        Directory.CreateDirectory(seedDir);
+        var seedFilePath = Path.Combine(seedDir, "ponagar.jpg");
+        await File.WriteAllBytesAsync(seedFilePath, [0xFF, 0xD8, 0xFF, 0xE0]);
+
+        var seedPlace = Place.CreateAdminPlace(
+            name: "Tháp Bà Ponagar",
+            slug: "thap-ba-ponagar-seed",
+            summary: "Di tích kiến trúc Chăm Pa cổ kính nổi tiếng tại Nha Trang.",
+            description: "Tháp Bà Ponagar là quần thể kiến trúc Chăm Pa lớn nhất còn nguyên vẹn tại Khánh Hòa.",
+            address: "2 Tháng 4, Vĩnh Phước, Nha Trang",
+            region: RegionType.NhaTrang,
+            categoryId: categoryId,
+            createdByUserId: 1,
+            imageUrl: "/uploads/seed/ponagar.jpg");
+        db.Places.Add(seedPlace);
+        await db.SaveChangesAsync();
+
+        var updated = await adminSvc.UpdateAsync(seedPlace.Id, BuildValidForm(categoryId, imageFile: CreateValidPngFile("replace.png")), "admin");
+
+        Assert.True(updated);
+        var after = await adminSvc.GetByIdAsync(seedPlace.Id);
+        Assert.NotNull(after?.ImageUrl);
+        Assert.StartsWith("/uploads/places/", after.ImageUrl, StringComparison.Ordinal);
+        Assert.True(File.Exists(seedFilePath));
+    }
 }
